@@ -25,14 +25,14 @@ veille. La marche à suivre quand quelque chose ne va pas est dans
 
 ## Ce qu'il y a dedans
 
-| Chemin     | Ce que c'est                                                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ansible/` | Le déploiement : un inventaire d'exemple à copier, un playbook, six rôles dont la garde, un playbook de retrait.                                      |
-| `compose/` | Les trois services de production — le conteneur de démarrage, l'application et sa base — et l'exemple du fichier d'environnement.                     |
-| `caddy/`   | Le bloc de site à poser dans le Caddy **de l'hôte**, qui peut servir d'autres sites.                                                                  |
-| `systemd/` | Sept unités de minuterie — celle de la sonde est un modèle, armé une fois par pile — leurs services, et l’unité d’alerte déclenchée par `OnFailure=`. |
-| `scripts/` | Ce que les minuteries lancent : prières, purges, sauvegarde, restauration, veille, sonde, coupe du journal, alerte.                                   |
-| `charge/`  | La mesure de charge : de quoi semer vingt organisations et les interroger. Ne tourne jamais en production.                                            |
+| Chemin     | Ce que c'est                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ansible/` | Le déploiement : un inventaire d'exemple à copier, un playbook, six rôles dont la garde, un playbook de retrait.                                                                     |
+| `compose/` | Les services de production — le conteneur de démarrage, l'application, sa base, et le relais du direct sous le profil `direct` (ADR 0059) — et l'exemple du fichier d'environnement. |
+| `caddy/`   | Le bloc de site à poser dans le Caddy **de l'hôte**, qui peut servir d'autres sites.                                                                                                 |
+| `systemd/` | Sept unités de minuterie — celle de la sonde est un modèle, armé une fois par pile — leurs services, et l’unité d’alerte déclenchée par `OnFailure=`.                                |
+| `scripts/` | Ce que les minuteries lancent : prières, purges, sauvegarde, restauration, veille, sonde, coupe du journal, alerte.                                                                  |
+| `charge/`  | La mesure de charge : de quoi semer vingt organisations et les interroger, et l'épreuve du relais du direct (`direct.mjs`). Ne tourne jamais en production.                          |
 
 ## Le principe, en une phrase
 

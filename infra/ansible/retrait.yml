@@ -124,6 +124,9 @@
         msg:
           - "jadwal est retiré. Les autres applications de la machine, le pare-feu et SSH n'ont pas été touchés."
           - "{{ 'Le volume jadwal_pgdata a été effacé.' if jadwal_effacer_donnees else 'Le volume jadwal_pgdata est CONSERVÉ : docker volume rm jadwal_pgdata pour le supprimer.' }}"
+          # Le compteur du direct (ADR 0059) : le mois et un nombre. Il n'existe que si le direct a
+          # été allumé ; `docker volume rm` dit qu'il n'existe pas sinon.
+          - "{{ 'Le volume jadwal_direct, s’il existait, a été effacé.' if jadwal_effacer_donnees else 'Le volume jadwal_direct (le compteur du direct), s’il existe, est CONSERVÉ : docker volume rm jadwal_direct pour le supprimer.' }}"
           - "{{ 'Les archives locales ont été effacées.' if jadwal_effacer_donnees else 'Les archives locales sont conservées dans ' ~ jadwal_sauvegardes }}"
           - 'Les archives distantes ne sont jamais touchées par ce playbook.'
           - 'Les paquets age et rclone restent installés : ils ont pu servir à autre chose.'

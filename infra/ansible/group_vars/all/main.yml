@@ -37,6 +37,28 @@ jadwal_veille_machine: false
 # retour en arrière ne rendrait pas forcément ce qui tournait avant.
 jadwal_image: ''
 
+# Le direct : le relais du sermon traduit (ADR 0055, ADR 0059). **Vide, il est éteint** : le
+# service `live` n'est pas lancé, l'application n'a ni écran « Diffuser » ni écoute, et Caddy rend
+# `502` sur les deux chemins du relais. Aujourd'hui, le rôle `application` refuse de l'allumer : son
+# image n'est ni publiée par la CI ni passée par la garde (ADR 0059). Le seul traducteur est
+# `simulated`, qui n'est pas une traduction.
+jadwal_direct_traducteur: ''
+# L'image du relais, par digest, comme `jadwal_image`.
+jadwal_direct_image: ''
+# Le port du relais sur la boucle locale de l'hôte, celui que le bloc Caddy va chercher.
+jadwal_direct_port: 3090
+# Les langues que le relais accepte de servir ; chaque organisation choisit parmi elles.
+jadwal_direct_langues: 'fr,de,it,en,sq,bs,tr'
+# Un direct s'arrête seul passé cette durée, en minutes, ou après tant de secondes sans son.
+jadwal_direct_minutes_max: 60
+jadwal_direct_silence_secondes: 30
+# Le plafond du mois, en minutes facturées (minutes de direct fois langues), pour toute l'instance.
+jadwal_direct_minutes_mois: 1600
+# Combien de personnes peuvent écouter à la fois. Le défaut du relais vient de l'épreuve de charge
+# (`infra/charge/direct.mjs`) ; le débit sortant (12 020 octets par seconde et par personne) borne
+# souvent avant la machine : le compter avant de monter ce nombre.
+jadwal_direct_auditeurs: 500
+
 # La garde du déploiement (rôle `garde`) : aucune image ne part sans une exécution verte du flux
 # `parcours` pour son commit. Elle exige une image publiée sur `jadwal_garde_registre`, sous le
 # chemin `jadwal_garde_depot` (sans tenir compte de la casse), et dont l'étiquette

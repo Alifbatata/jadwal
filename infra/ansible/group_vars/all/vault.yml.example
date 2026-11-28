@@ -33,6 +33,12 @@ vault_db_public_password: 000000000000000000000000000000000000000000000000
 # `openssl rand -base64 32`
 vault_better_auth_secret: 0000000000000000000000000000000000000000000=
 
+# Le secret partagé du direct (ADR 0055) : l'application signe avec lui le jeton du poste
+# « Diffuser », le relais le vérifie. 32 caractères au moins. Qui le tient ouvre un direct au nom de
+# n'importe quelle organisation : ce n'est pas le secret des sessions, chacun le sien.
+# `openssl rand -base64 32`. Vide tant que le direct est éteint.
+vault_direct_secret: ''
+
 # Le mot de passe de la boîte d'envoi Infomaniak. Il n'a jamais été écrit dans un prompt, ni dans un
 # fichier du dépôt : il est demandé à l'exploitant au moment de la pose, et il finit ici.
 vault_smtp_password: ''

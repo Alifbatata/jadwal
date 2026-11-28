@@ -63,6 +63,20 @@
       Une étiquette bouge : le retour arrière ne rendrait pas forcément ce qui tournait avant.
       Exemple : ansible-playbook jadwal.yml -e jadwal_image=ghcr.io/compte/jadwal@sha256:…
 
+# Le direct ne s'allume pas encore (ADR 0059). Le modèle est là — service `live`, `live.env`, bloc
+# Caddy —, mais l'image du relais n'est ni publiée par la CI ni passée par la garde du déploiement
+# (ADR 0045), et son seul traducteur est simulé. Une image qui partirait sans garde serait la seule
+# du déploiement à le faire : le rôle refuse, avant d'écrire quoi que ce soit. Ce refus tombe avec
+# la publication de l'image et l'extension de la garde, dans le même changement.
+- name: Le direct reste éteint tant que son image n'est pas gardée
+  ansible.builtin.assert:
+    that: jadwal_direct_traducteur | length == 0
+    fail_msg: >-
+      jadwal_direct_traducteur vaut « {{ jadwal_direct_traducteur }} », mais le direct ne se déploie
+      pas encore : l'image du relais n'est ni publiée par la CI ni passée par la garde du
+      déploiement (ADR 0059). Laisser jadwal_direct_traducteur vide. Rien n'a été écrit.
+    quiet: true
+
 # Compose doit être assez récent pour lire un `env_file` en `format: raw`, faute de quoi il
 # interpolerait les secrets et les tronquerait en silence — voir le fichier Compose. Une version
 # trop ancienne **ignore** la clé `format` sans rien dire : sans cette vérification, le déploiement
@@ -139,8 +153,9 @@
     owner: root
     group: root
     mode: '0600'
-  # `init` porte les deux mots de passe privilégiés, `app` ne les porte plus (ADR 0040).
-  loop: [app, db, init]
+  # `init` porte les deux mots de passe privilégiés, `app` ne les porte plus (ADR 0040). `live`, le
+  # relais du direct, ne porte que ce qui le regarde (ADR 0059).
+  loop: [app, db, init, live]
   become: true
   no_log: true
   notify: relancer jadwal
@@ -217,6 +232,18 @@
   until: sonde.status == 200
   retries: 30
   delay: 2
+
+# Le relais, s'il est allumé : sa sonde sur la boucle locale, celle que Compose interroge aussi.
+# La veille le voit ensuite comme les autres conteneurs (`compose ps`, profil compris).
+- name: Le relais du direct répond sur la boucle locale
+  ansible.builtin.uri:
+    url: 'http://127.0.0.1:{{ jadwal_direct_port }}/healthz'
+    status_code: 200
+  register: sonde_direct
+  until: sonde_direct.status == 200
+  retries: 30
+  delay: 2
+  when: jadwal_direct_traducteur | length > 0
 
 - name: Ce qui tourne, pour le rapport
   ansible.builtin.debug:
