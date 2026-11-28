@@ -179,7 +179,10 @@ Ce fichier fait autorité sur l'avancement. Il est mis à jour à la fin de chaq
   de faire écrire le service à n'importe qui ; le super-admin voit tous les comptes et peut en
   supprimer un.
   Le service sera choisi au quatrième chantier, sur un vrai sermon : il y faudra une clé chez
-  chaque service essayé et un enregistrement, que l'exploitant fournira.
+  chaque service essayé et un enregistrement, que l'exploitant fournira. Depuis le 28.11.2026,
+  **le relais a son image et son modèle de production** (ADR 0059), éprouvés dans la CI avec le
+  poste « Diffuser » et l'écoute dans Chrome ; l'image n'est pas encore publiée, et le playbook
+  refuse d'allumer le direct tant qu'elle n'est pas gardée.
 
 ## Fait
 
@@ -1246,6 +1249,29 @@ Chantier 3 bis, livré sur `main` le 28.11.2026, pas déployé (ADR 0058, mentio
   fournisseur de courriel (rien n'est en ligne) ; les textes allemands, italiens, anglais et arabes
   du nouvel écran attendent un locuteur.
 
+Puis, le 28.11.2026, le relais en production, sur le papier et dans la CI (ADR 0059) :
+
+- **Son image**, `apps/live/Dockerfile` : même base de Node que l'image web, `USER node`, rien de
+  construit dans l'étage final, un magasin qui ne porte que `ws`, recopié dans l'avis des licences
+  tierces. `pnpm relais:test` la construit, regarde ce qu'elle contient, puis la fait tourner par
+  le service `live` du fichier Compose de production.
+- **Son modèle d'infrastructure**, valeurs d'exemple seulement : un service `live` sous le profil
+  `direct`, éteint par défaut, sur un réseau à lui où la base n'est pas, son port sur la boucle
+  locale, son compteur du mois sur un volume, sa sonde ; son fichier d'environnement et ses
+  variables au rôle `application` et au coffre d'exemple. Le rôle **refuse d'allumer le direct**
+  tant que l'image n'est ni publiée ni passée par la garde du déploiement.
+- **Caddy** sert le relais sous le même nom, par deux chemins, en `wss`, et laisse finir les
+  liaisons ouvertes quand il est rechargé. `pnpm caddy:test` ouvre une vraie liaison à travers le
+  bloc, vers un faux relais, recharge Caddy, et relit le journal : aucun jeton n'y est.
+- **La CI** : le flux « Parcours » construit l'image du relais, l'éprouve, puis joue `pnpm
+direct:test` contre elle, dans Chrome, avec un faux micro.
+- **La charge**, `infra/charge/direct.mjs`, avec le traducteur simulé : cent, trois cents et mille
+  auditeurs sur sept langues, dix minutes chacun, sans une perte. Le relais reste petit en mémoire ;
+  à mille, un cœur sature par moments. `JADWAL_LIVE_MAX_LISTENERS` reste à 500 par défaut, sur
+  cette mesure ; le débit sortant (environ 48 Mbit/s pour 500) bornera souvent avant la machine.
+- **Ce qui n'est pas fait** : la publication de l'image et la garde qui la couvrirait ; Firefox et
+  Safari, absents du poste, ne sont pas essayés ; une limite de liaisons par adresse.
+
 **Un script ou une commande qu'aucun test ne _lance_ n'est pas éprouvé.** C'est la règle du dépôt
 depuis l'étape 12, et elle répond à la question laissée ouverte à l'étape 11.
 
@@ -1518,3 +1544,8 @@ suit la sorte, et toute séance déplacée s'annule à sa nouvelle date.
   `~/.jadwal-secrets/vault-pass.txt`, hors de tout dépôt. La marche à suivre est dans
   `infra/README.md`.
 - **Le contrôle de secrets**, sur chaque poste qui commite : `pnpm hooks`, une fois.
+- **Le direct, s'il doit servir** (ADR 0059) : publier l'image du relais depuis la CI, étendre la
+  garde du déploiement à cette seconde image, puis lever le refus du rôle `application`, dans le
+  même changement ; poser `vault_direct_secret` et un vrai traducteur ; rejouer `node
+infra/charge/direct.mjs` sur la machine choisie et régler `jadwal_direct_auditeurs` sur sa
+  mesure et sur le débit que l'hébergeur accorde.
