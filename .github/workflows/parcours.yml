@@ -4,6 +4,10 @@
 # production avec sa base, puis fait tout ce qu'une organisation vit : passkey du super-admin,
 # invitation, conditions, cours, page publique, widget, flux agenda, et axe sur chaque page.
 #
+# Puis le direct (ADR 0059) : l'image du relais est construite depuis le même commit et éprouvée
+# (`pnpm relais:test`, qui la fait tourner par le service `live` du fichier Compose de production),
+# et `pnpm direct:test` joue le poste « Diffuser » et l'écoute dans Chrome, faux micro, contre elle.
+#
 # Un flux à part, et non un travail de plus dans `ci.yml` : c'est **son nom de fichier** que la garde
 # du déploiement demande à GitHub (`infra/ansible/roles/garde/`). Le playbook refuse une image dont
 # le commit n'a pas d'exécution verte de ce flux-ci. Le renommer, c'est changer aussi
@@ -59,13 +63,36 @@ jobs:
     name: Le parcours complet, dans un vrai navigateur
     runs-on: ubuntu-latest
     # La construction de l'image, sans cache, prend le plus gros du temps ; le parcours lui-même
-    # tient en quelques minutes. Passé trente minutes, quelque chose attend ce qui ne viendra pas.
-    timeout-minutes: 30
+    # tient en quelques minutes, le direct (construction, image du relais, Chrome) en ajoute une
+    # dizaine. Passé quarante-cinq minutes, quelque chose attend ce qui ne viendra pas.
+    timeout-minutes: 45
 
     env:
       # Écrit plutôt que deviné : si l'image du runner cesse de fournir Chrome à cet endroit, le
       # script s'arrête en le disant, au lieu de se rabattre sur un autre navigateur.
       JADWAL_CHROME: /usr/bin/google-chrome
+      # L'image du relais du direct, construite sur le runner depuis le commit extrait. Elle n'est
+      # pas publiée (ADR 0059) : elle meurt avec le runner.
+      JADWAL_RELAIS_IMAGE: jadwal-relais:parcours
+
+    # La base de `pnpm direct:test`, qui lance le serveur web construit contre elle, comme `pnpm
+    # test` dans `ci.yml` : même image, même digest, mêmes valeurs écrites en littéral (le contexte
+    # « env » n'est pas disponible ici). Le parcours, lui, lève sa propre base à côté de l'image.
+    services:
+      db:
+        image: postgres:18.6@sha256:86c951e05bf56c93d95d397747fb8820ac76cc3bedb78f43abd83eedbe3666ae
+        env:
+          POSTGRES_USER: jadwal
+          POSTGRES_PASSWORD: jadwal-ci
+          POSTGRES_DB: jadwal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U jadwal -d jadwal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 30s
 
     steps:
       - name: Checkout
@@ -98,3 +125,30 @@ jobs:
 
       - name: Parcours
         run: pnpm parcours:test
+
+      # Le direct (ADR 0059), après le parcours : c'est le verdict du flux entier que la garde du
+      # déploiement lit, et une image dont le direct tombe ne part pas non plus.
+      - name: Build
+        run: pnpm build
+
+      - name: Build the relay image
+        run: docker build --file apps/live/Dockerfile --tag "$JADWAL_RELAIS_IMAGE" .
+
+      - name: Relay image
+        run: pnpm relais:test
+
+      # Le poste « Diffuser » et l'écoute dans Chrome, avec un faux micro, contre l'image du relais.
+      - name: Direct, in a real browser, against the relay image
+        env:
+          JADWAL_DIRECT_RELAIS_IMAGE: ${{ env.JADWAL_RELAIS_IMAGE }}
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: '5432'
+          POSTGRES_USER: jadwal
+          POSTGRES_PASSWORD: jadwal-ci
+          POSTGRES_DB: jadwal
+          JADWAL_DB_OWNER_PASSWORD: jadwal-ci-owner
+          JADWAL_DB_APP_PASSWORD: jadwal-ci-app
+          JADWAL_DB_SUPERADMIN_PASSWORD: jadwal-ci-superadmin
+          JADWAL_DB_AUTH_PASSWORD: jadwal-ci-auth
+          JADWAL_DB_PUBLIC_PASSWORD: jadwal-ci-public
+        run: pnpm direct:test

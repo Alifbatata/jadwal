@@ -41,8 +41,12 @@
  * `JADWAL_CHROME` dit où, sinon il est cherché aux endroits habituels. Les ports sont demandés au
  * système. La base créée (`JADWAL_DIRECT_TEST_DB`, `jadwal_direct_test` par défaut) est détruite à
  * la fin.
+ *
+ * `JADWAL_DIRECT_RELAIS_IMAGE` nomme une image du relais déjà construite (`apps/live/Dockerfile`) :
+ * le relais tourne alors dans son conteneur, durci comme en production, au lieu du programme
+ * construit. C'est ce que joue le flux « Parcours » de la CI (ADR 0059). Il faut Docker en plus.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -51,11 +55,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { argumentsDuRelais, PORT_DANS_LE_CONTENEUR } from './relais-en-marche.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const webDir = join(root, 'apps', 'web');
 const webEntry = join(webDir, 'build', 'index.js');
 const relayEntry = join(root, 'apps', 'live', 'dist', 'index.js');
+/** Vide : le relais construit, lancé par Node. Nommée : l'image du relais, lancée par Docker. */
+const RELAY_IMAGE = process.env['JADWAL_DIRECT_RELAIS_IMAGE'] ?? '';
 
 // `@jadwal/db` est une dépendance de l'application, pas de la racine : on la prend chez elle.
 const fromWeb = createRequire(join(webDir, 'package.json'));
@@ -190,6 +197,43 @@ function start(entry, cwd, env, log) {
 	return child;
 }
 
+/**
+ * Le relais **tel que son image le fait tourner** (`JADWAL_DIRECT_RELAIS_IMAGE`), durci comme le
+ * service `live` du fichier Compose, son port publié sur la boucle locale. Le conteneur ne reçoit
+ * que les réglages du direct, sans l'adresse ni le port, que l'image pose. Il tourne attaché : son
+ * journal arrive ici comme celui du programme lancé par Node.
+ */
+const relayContainer = `jadwal-direct-relais-${process.pid}`;
+function removeRelayContainer() {
+	spawnSync('docker', ['rm', '--force', relayContainer], { stdio: 'ignore', timeout: 30_000 });
+}
+function startRelayImage(env, port, log) {
+	removeRelayContainer();
+	const live = Object.fromEntries(
+		Object.entries(env).filter(
+			([name]) =>
+				name.startsWith('JADWAL_LIVE_') &&
+				!['JADWAL_LIVE_HOST', 'JADWAL_LIVE_PORT', 'JADWAL_LIVE_COUNTER_FILE'].includes(name)
+		)
+	);
+	const child = spawn(
+		'docker',
+		argumentsDuRelais({
+			image: RELAY_IMAGE,
+			nom: relayContainer,
+			environnement: live,
+			publication: `127.0.0.1:${port}:${PORT_DANS_LE_CONTENEUR}`
+		}),
+		{ stdio: ['ignore', 'pipe', 'pipe'] }
+	);
+	child.stdout.on('data', (chunk) => log.push(chunk.toString()));
+	child.stderr.on('data', (chunk) => log.push(chunk.toString()));
+	children.push(child);
+	// Tuer le client de Docker ne tue pas toujours le conteneur (sous Windows, aucun signal ne
+	// passe) : c'est le conteneur qu'on retire, comme une panne du relais.
+	return { kill: removeRelayContainer };
+}
+
 async function healthy(address, log, name) {
 	for (let attempt = 0; attempt < 80; attempt += 1) {
 		try {
@@ -298,7 +342,7 @@ async function audit(page, name) {
 async function main() {
 	for (const [entry, name] of [
 		[webEntry, 'Serveur web'],
-		[relayEntry, 'Relais']
+		...(RELAY_IMAGE ? [] : [[relayEntry, 'Relais']])
 	]) {
 		if (!existsSync(entry)) {
 			throw new Error(`${name} non construit (${entry} absent). Lancer « pnpm build » d'abord.`);
@@ -375,7 +419,11 @@ async function main() {
 			JADWAL_LIVE_LANGUAGES: LANGUAGES.join(','),
 			JADWAL_LIVE_COUNTER_FILE: join(folder, 'compteur.json')
 		};
-		let relay = start(relayEntry, root, relayEnv, relayLog);
+		const startRelay = () =>
+			RELAY_IMAGE
+				? startRelayImage(relayEnv, relayPort, relayLog)
+				: start(relayEntry, root, relayEnv, relayLog);
+		let relay = startRelay();
 		start(
 			webEntry,
 			webDir,
@@ -497,8 +545,25 @@ async function main() {
 		await listening.addInitScript(instrumentListeningPage);
 		const ear = await listening.newPage();
 		const earErrors = [];
+		/**
+		 * Pendant la panne du relais (plus bas), la page réessaie, et Chrome note chaque liaison
+		 * qui échoue. C'est ce qu'on attend d'elle : ces échecs-là sont comptés à part, et seulement
+		 * pendant la panne. Un conteneur met plus longtemps qu'un programme à se relever, et la page
+		 * y essaie plus souvent dans le vide ; derrière le mandataire de ports de Docker, l'échec
+		 * prend plusieurs formes (refusée, coupée, fermée avant la poignée de main).
+		 */
+		const outage = { down: false, retries: 0 };
 		ear.on('console', (entry) => {
-			if (entry.type() === 'error') earErrors.push(`${entry.text()} [${entry.location().url}]`);
+			if (entry.type() !== 'error') return;
+			if (
+				outage.down &&
+				entry.text().includes(`WebSocket connection to '${relayUrl}/listen/`) &&
+				entry.text().includes('failed')
+			) {
+				outage.retries += 1;
+				return;
+			}
+			earErrors.push(`${entry.text()} [${entry.location().url}]`);
 		});
 		ear.on('pageerror', (error) => earErrors.push(String(error)));
 		/** Ce qui arrive du relais à la page, en octets, tel que Chrome le reçoit. */
@@ -572,7 +637,10 @@ async function main() {
 			Math.abs(pace - LISTENER_BYTES_PER_SECOND) / LISTENER_BYTES_PER_SECOND < 0.05,
 			`${Math.round(pace)} octets par seconde sur ${elapsed.toFixed(2)} s`
 		);
-		const tone = frequencyOf(frames.map((frame) => frame.bytes));
+		// La fréquence, sur les quatre secondes qui suivent la première : au démarrage du micro, Chrome
+		// règle son gain et sa réduction de bruit, et ce réglage déplace les passages par zéro.
+		await until(() => listener.frames.length >= 26, 'cinq secondes de son arrivent', 20_000);
+		const tone = frequencyOf(listener.frames.slice(5, 26).map((frame) => frame.bytes));
 		check(
 			`le son du micro, lu à 24 kHz, fait ${TONE_HZ} Hz, à 2 % près`,
 			Math.abs(tone.hertz - TONE_HZ) / TONE_HZ < 0.02,
@@ -591,11 +659,18 @@ async function main() {
 		const played = await ear.evaluate(() => {
 			// Le premier tampon peut commencer au milieu du son : on part du deuxième.
 			const samples = window.__ecoute.joue.slice(1, 21).flat();
+			// Un passage compte quand le son remonte d'en dessous de -2 % à au-dessus de +2 % : le
+			// bruit du codage, près de zéro, faisait compter des passages en trop (448 Hz pour 440).
 			let crossings = 0;
 			let peak = 0;
-			for (let index = 1; index < samples.length; index += 1) {
-				if (samples[index - 1] < 0 && samples[index] >= 0) crossings += 1;
-				peak = Math.max(peak, Math.abs(samples[index]));
+			let below = false;
+			for (const sample of samples) {
+				if (sample < -0.02) below = true;
+				else if (sample > 0.02 && below) {
+					crossings += 1;
+					below = false;
+				}
+				peak = Math.max(peak, Math.abs(sample));
 			}
 			return {
 				hertz: (crossings * 24_000) / samples.length,
@@ -658,12 +733,14 @@ async function main() {
 
 		// -----------------------------------------------------------------------------------
 		process.stdout.write('\nLe relais tombe, puis revient\n');
+		outage.down = true;
 		relay.kill();
 		await page.getByText('La liaison est coupée').waitFor({ timeout: 10_000 });
 		check('l’écran dit que la liaison est coupée, et qu’il réessaie', true);
 		listener.close();
-		relay = start(relayEntry, root, relayEnv, relayLog);
+		relay = startRelay();
 		await healthy(`http://127.0.0.1:${relayPort}`, relayLog, 'Le relais');
+		outage.down = false;
 		listener = listen(relayUrl, 'fr');
 		await page.getByText('En direct', { exact: true }).waitFor({ timeout: 30_000 });
 		check('le poste se rebranche seul', true);
@@ -676,7 +753,11 @@ async function main() {
 			'la page d’écoute rejoue du son',
 			15_000
 		);
-		check('la page d’écoute s’est rebranchée seule, et le son repart', true);
+		check(
+			'la page d’écoute s’est rebranchée seule, et le son repart',
+			true,
+			`${outage.retries} essai(s) refusé(s) pendant la panne`
+		);
 
 		// -----------------------------------------------------------------------------------
 		process.stdout.write('\nLa fin\n');
@@ -741,6 +822,7 @@ async function main() {
 		await browser?.close().catch(() => undefined);
 		await refusing?.close().catch(() => undefined);
 		for (const child of children) child.kill();
+		if (RELAY_IMAGE) removeRelayContainer();
 		await owner?.close().catch(() => undefined);
 		await dropTestDatabase({ env: databaseEnv }).catch(() => undefined);
 		await rm(folder, { recursive: true, force: true }).catch(() => undefined);
