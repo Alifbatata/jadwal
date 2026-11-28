@@ -114,6 +114,10 @@ export function readSettings(env: Environment): SettingsResult {
 	const maxMinutes = integer('JADWAL_LIVE_MAX_MINUTES', 60, 1, 720);
 	const silenceSeconds = integer('JADWAL_LIVE_SILENCE_SECONDS', 30, 1, 3600);
 	const monthlyMinutes = integer('JADWAL_LIVE_MONTHLY_MINUTES', 1600, 1, 1_000_000);
+	// Cinq cents, fixé sur l'épreuve de charge (`infra/charge/direct.mjs`, étape 25) : la moitié du
+	// nombre où un seul cœur sature par moments et où le retard ajouté passe la demi-seconde. La
+	// mémoire ne borne pas ; le débit sortant, 12 020 octets par seconde et par personne, borne
+	// souvent avant la machine.
 	const maxListeners = integer('JADWAL_LIVE_MAX_LISTENERS', 500, 1, 100_000);
 
 	if (errors.length > 0) return { ok: false, errors };
