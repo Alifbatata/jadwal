@@ -79,6 +79,16 @@
  * en dit est donc mesuré à chaque passage, et non supposé. Et `caddy validate` relit le bloc seul :
  * il ne doit rien signaler, pas même une directive inutile.
  *
+ * ## Le direct
+ *
+ * Le bloc passe `/broadcast` et `/listen/…` au relais du direct (ADR 0059). Un faux relais
+ * (`scripts/faux-relais.mjs`, Node seul) écoute à l'adresse que le bloc désigne, dans l'espace réseau
+ * du conteneur de Caddy, et répond chaque message par un écho. Une liaison WebSocket est ouverte à
+ * travers le bloc : le premier message, jeton du poste compris, doit arriver au relais tel quel, avec
+ * l'origine du navigateur ; Caddy est rechargé pendant qu'elle est ouverte, et elle doit passer
+ * encore (`stream_close_delay`). Puis le journal est relu : la liaison y est, en `101`, et le jeton
+ * n'y est pas ; un jeton mis dans l'adresse d'une liaison y est masqué.
+ *
  * ## Les versions
  *
  * Sans rien dire, l'épreuve se joue deux fois : sur la plus ancienne version que le rôle Ansible
@@ -88,7 +98,7 @@
  * de lui-même (voir le commentaire du bloc). Qui sert une autre version l'éprouve en la nommant dans
  * `JADWAL_CADDY_IMAGE`, et seulement elle ; en deçà de 2.10.0, le rôle refuse de poser le bloc.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -247,10 +257,13 @@ function lire(corps, motif, absent) {
 }
 
 function nettoyer() {
-	try {
-		docker(['rm', '--force', CONTENEUR], { stdio: 'pipe' });
-	} catch {
-		/* le conteneur n'existait pas */
+	// Le faux relais d'abord : il vit dans l'espace réseau du conteneur de Caddy.
+	for (const nom of [FAUX_RELAIS, CONTENEUR]) {
+		try {
+			docker(['rm', '--force', nom], { stdio: 'pipe' });
+		} catch {
+			/* le conteneur n'existait pas */
+		}
 	}
 }
 
@@ -355,6 +368,27 @@ const HSTS = lire(
 const amont = lire(corps, /^\treverse_proxy (\S+)/m, 'Le bloc ne passe plus par reverse_proxy.');
 const [, hoteAmont, portAmont] = /^(.+):(\d+)$/.exec(amont) ?? [];
 if (!portAmont) throw new Error(`Adresse d'application que ce test ne sait pas lire : ${amont}`);
+// Le relais du direct, derrière son propre `handle` (ADR 0059). Le faux relais écoute à l'adresse que
+// le bloc désigne, dans l'espace réseau du conteneur de Caddy.
+const relaisAmont = lire(
+	corps,
+	/^\thandle @direct \{\n\t\treverse_proxy (\S+)/m,
+	'Le bloc ne passe plus le direct au relais (handle @direct, reverse_proxy).'
+);
+lire(
+	corps,
+	/^\t@direct path \/broadcast \/listen\/\*$/m,
+	'Le bloc ne désigne plus les deux portes du relais (@direct path /broadcast /listen/*).'
+);
+/** L'image de Node du `Dockerfile` du relais, par son digest : celle qui fait tourner le faux relais. */
+const NODE =
+	/^FROM (node@sha256:[0-9a-f]{64})/m.exec(
+		readFileSync(join(racine, 'apps', 'live', 'Dockerfile'), 'utf8')
+	)?.[1] ??
+	(() => {
+		throw new Error('Image de Node introuvable dans apps/live/Dockerfile.');
+	})();
+const FAUX_RELAIS = `${CONTENEUR}-relais`;
 
 // Ce que sert la fausse application. La page : le texte de `/conditions`, mis en mots par le module
 // de l'application, dans son gabarit. Les remplacements passent par une fonction, sans quoi un `$`
@@ -391,9 +425,11 @@ const ENTETES_RECUS = '/entetes-recus';
 // lui-même `Vary: Accept-Encoding` sur tout ce qu'il sert (relevé avec Caddy 2.11.4) : il est retiré
 // de la page et remplacé sur le widget, sans quoi le `Vary` vérifié plus bas ne viendrait pas du bloc.
 // Le second Caddyfile est le même sans l'application : Caddy y répond lui-même, par un `502`.
+// L'administration de Caddy écoute dans le conteneur, et nulle part ailleurs : l'épreuve recharge la
+// configuration, liaison du direct ouverte, comme un rechargement fait pour un autre site de l'hôte.
 const OPTIONS = `{
 	auto_https off
-	admin off
+	admin localhost:2019
 }
 `;
 const APPLICATION = `:${portAmont} {
@@ -602,6 +638,145 @@ try {
 		`et elle ne va pas au journal : aucune ligne pour /healthz`,
 		!lignes.some((l) => String(l.request?.uri ?? '') === '/healthz')
 	);
+
+	// ---------------------------------------------------------------------------------------------
+	// Le direct (ADR 0059). Un faux relais écoute à l'adresse que le bloc désigne, dans l'espace réseau
+	// du conteneur de Caddy ; un client ouvre deux liaisons à travers le bloc. Le poste, sur
+	// `/broadcast`, envoie son jeton dans le premier message, comme le vrai poste ; un client fautif,
+	// sur `/listen/…`, met un jeton dans l'adresse. Pendant que la première est ouverte, Caddy est
+	// rechargé : elle doit passer encore (`stream_close_delay`). Puis le journal est relu.
+	// ---------------------------------------------------------------------------------------------
+	process.stdout.write('Le direct : une liaison à travers le bloc, vers un faux relais\n\n');
+	docker([
+		'run',
+		'--detach',
+		'--name',
+		FAUX_RELAIS,
+		'--network',
+		`container:${CONTENEUR}`,
+		'--mount',
+		`type=bind,source=${join(racine, 'scripts', 'faux-relais.mjs')},target=/faux-relais.mjs,readonly`,
+		NODE,
+		'node',
+		'/faux-relais.mjs',
+		'serveur',
+		relaisAmont
+	]);
+	for (let essai = 0; essai < 50; essai += 1) {
+		if (docker(['logs', FAUX_RELAIS]).includes('le faux relais écoute')) break;
+		patienter(100);
+	}
+	const ORIGINE_DU_SITE = `https://${DOMAINE}`;
+	const JETON_DU_POSTE = 'JETON-DU-POSTE-DIFFUSER-7d3b91';
+	const JETON_DANS_L_ADRESSE = 'JETON-DU-DIRECT-DANS-L-ADRESSE-52c0e8';
+	const ouverture = JSON.stringify({ type: 'open', token: JETON_DU_POSTE, languages: ['fr'] });
+
+	/** Le client du faux relais, dans le même conteneur. La pause laisse le temps de recharger. */
+	const client = (adresse, message, pause, pendant) =>
+		new Promise((resolue) => {
+			const processus = spawn(
+				'docker',
+				[
+					'exec',
+					FAUX_RELAIS,
+					'node',
+					'/faux-relais.mjs',
+					'client',
+					`ws://127.0.0.1${adresse}`,
+					ORIGINE_DU_SITE,
+					message,
+					String(pause)
+				],
+				{ stdio: ['ignore', 'pipe', 'pipe'] }
+			);
+			let sortie = '';
+			processus.stdout.on('data', (morceau) => {
+				sortie += morceau;
+				if (pendant && sortie.includes('premier écho\n')) {
+					pendant();
+					pendant = null;
+				}
+			});
+			processus.stderr.on('data', (morceau) => (sortie += morceau));
+			processus.on('close', () => {
+				const derniere = sortie.trim().split('\n').pop() ?? '';
+				try {
+					resolue(JSON.parse(derniere));
+				} catch {
+					resolue({ ouverte: false, echos: [], fermeeAvantLaFin: true, brut: sortie });
+				}
+			});
+		});
+
+	let recharge = null;
+	const poste = await client('/broadcast', ouverture, 3000, () => {
+		recharge = spawnSync(
+			'docker',
+			[
+				'exec',
+				CONTENEUR,
+				'caddy',
+				'reload',
+				'--force',
+				'--adapter',
+				'caddyfile',
+				'--config',
+				'/etc/caddy/Caddyfile',
+				'--address',
+				'localhost:2019'
+			],
+			{ encoding: 'utf8' }
+		);
+	});
+	const fautif = await client(`/listen/epreuve/fr?token=${JETON_DANS_L_ADRESSE}`, 'bonjour', 0);
+	const [premier] = poste.echos;
+	process.stdout.write(
+		`  le poste : liaison ${poste.ouverte ? 'ouverte' : 'refusée'}, ${poste.echos.length} écho(s)` +
+			`${poste.fermeeAvantLaFin ? ', fermée avant la fin' : ''} ; Caddy rechargé : ` +
+			`${recharge?.status === 0 ? 'oui' : `non (${(recharge?.stderr ?? 'pas lancé').trim().split('\n').pop()})`}\n\n`
+	);
+	verifier(
+		`la liaison du poste passe le bloc jusqu’au relais`,
+		poste.ouverte && premier?.adresse === '/broadcast'
+	);
+	verifier(
+		`le premier message, jeton compris, arrive au relais tel quel`,
+		premier?.message === ouverture
+	);
+	verifier(`le relais reçoit l’origine du navigateur`, premier?.origine === ORIGINE_DU_SITE);
+	verifier(`Caddy a été rechargé, liaison ouverte`, recharge?.status === 0);
+	verifier(
+		`la liaison passe encore après le rechargement (stream_close_delay)`,
+		!poste.fermeeAvantLaFin && poste.echos[1]?.message === 'second'
+	);
+	verifier(
+		`une liaison d’écoute passe le bloc jusqu’au relais`,
+		fautif.ouverte && String(fautif.echos[0]?.adresse ?? '').startsWith('/listen/epreuve/fr')
+	);
+
+	// Caddy écrit la ligne d'une liaison quand elle se ferme : les deux le sont.
+	patienter(500);
+	const brutDuDirect = docker(['exec', CONTENEUR, 'cat', journal]);
+	const lignesDuDirect = brutDuDirect
+		.split('\n')
+		.filter((l) => l.trim().length > 0)
+		.map((l) => JSON.parse(l));
+	const ligneDuPoste = lignesDuDirect.find((l) => l.request?.uri === '/broadcast');
+	const ligneFautive = lignesDuDirect.find((l) =>
+		String(l.request?.uri ?? '').startsWith('/listen/epreuve/fr')
+	);
+	verifier(
+		`la liaison du poste est journalisée, en 101`,
+		ligneDuPoste !== undefined && ligneDuPoste.status === 101
+	);
+	verifier(`le jeton du poste est absent du fichier`, !brutDuDirect.includes(JETON_DU_POSTE));
+	verifier(
+		`un jeton dans l’adresse d’une liaison y est masqué`,
+		ligneFautive !== undefined &&
+			String(ligneFautive.request.uri).includes('token=REDACTED') &&
+			!brutDuDirect.includes(JETON_DANS_L_ADRESSE)
+	);
+	docker(['rm', '--force', FAUX_RELAIS], { stdio: 'pipe' });
 
 	// ---------------------------------------------------------------------------------------------
 	// Ce que l'application reçoit, et ce que `caddy validate` dit du bloc. Le commentaire du bloc

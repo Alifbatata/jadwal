@@ -65,6 +65,38 @@ jadwal.voltia.ch {
 	# durable à côté d'un texte venu de la requête demanderait de revoir ce point.
 	encode gzip zstd
 
+	# Le relais du direct (ADR 0055, ADR 0059), sous le même nom : ni second certificat, ni second
+	# enregistrement DNS, et l'application l'annonce par `JADWAL_LIVE_URL=wss://<ce nom>`, sans chemin.
+	# Le relais n'a que deux portes, `/broadcast` (le poste « Diffuser ») et `/listen/<organisation>/
+	# <langue>` (ceux qui écoutent), que l'application ne sert pas ; tout le reste va à l'application,
+	# `/healthz` compris : la sonde du relais ne se lit que sur la boucle locale. `handle` passe avant
+	# le `reverse_proxy` de l'application, quel que soit l'ordre d'écriture (ordre des directives de
+	# Caddy). Direct éteint, le service n'écoute pas : ces deux chemins rendent `502`, et personne ne
+	# les demande, puisque l'application n'offre ni écran ni écoute.
+	#
+	# `reverse_proxy` relaie une liaison WebSocket sans réglage : il fait la poignée de main, puis
+	# passe les trames dans les deux sens. Le journal ne voit que la poignée de main : le jeton du
+	# poste voyage dans le premier message de la liaison, jamais dans l'adresse (ADR 0055), et Caddy
+	# n'écrit aucun corps. Un client qui mettrait un jeton dans l'adresse le verrait masqué, comme celui
+	# du lien magique (`format filter`, plus bas). `pnpm caddy:test` ouvre une vraie liaison à travers
+	# ce bloc, vers un faux relais, et relit la ligne écrite.
+	#
+	# `stream_close_delay` : **un rechargement de la configuration coupe les liaisons en cours**, par
+	# défaut (documentation de Caddy, `reverse_proxy`). Ce Caddy peut servir d'autres sites ; un
+	# rechargement fait pour l'un d'eux couperait un sermon à tous ceux qui l'écoutent. Le délai laisse
+	# finir les liaisons ouvertes sur l'ancienne configuration ; les nouvelles prennent la nouvelle.
+	# Une heure et cinq minutes : la durée maximale d'un direct par défaut, et une marge.
+	# `pnpm caddy:test` recharge Caddy, liaison ouverte, et vérifie qu'elle passe encore.
+	@direct path /broadcast /listen/*
+	handle @direct {
+		reverse_proxy 127.0.0.1:3090 {
+			transport http {
+				dial_timeout 5s
+			}
+			stream_close_delay 65m
+		}
+	}
+
 	# L'application, sur la boucle locale. Compose n'y publie le port que là : rien d'autre que ce
 	# reverse_proxy ne peut l'atteindre.
 	reverse_proxy 127.0.0.1:3080 {
