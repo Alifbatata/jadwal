@@ -1,15 +1,15 @@
 # jadwal en production (ADR 0034).
 #
-# Ce fichier décrit **trois** services et rien d'autre. Caddy n'y est pas : c'est celui de l'hôte,
+# Ce fichier décrit **quatre** services et rien d'autre. Caddy n'y est pas : c'est celui de l'hôte,
 # qui peut servir d'autres sites, et un second Caddy se disputerait les ports 80 et 443 avec lui.
 #
-# Deux des trois tournent en permanence — l'application et sa base. Le troisième, `init`, vit
-# quelques secondes au démarrage, fait ce qui demande des droits sur la base, et s'arrête
-# (ADR 0040).
+# Deux tournent en permanence — l'application et sa base. Le troisième, `init`, vit quelques
+# secondes au démarrage, fait ce qui demande des droits sur la base, et s'arrête (ADR 0040). Le
+# quatrième, `live`, le relais du direct, n'existe que sous le profil `direct` (ADR 0059).
 #
-# Ce qui est joignable de l'extérieur : rien. L'application publie son port sur la **boucle locale**
-# de l'hôte, où seul Caddy va le chercher ; PostgreSQL n'écoute que sur le réseau Docker de jadwal,
-# qui ne porte aucun autre service.
+# Ce qui est joignable de l'extérieur : rien. L'application et le relais publient leur port sur la
+# **boucle locale** de l'hôte, où seul Caddy va le chercher ; PostgreSQL n'écoute que sur le réseau
+# Docker de jadwal, qui ne porte aucun autre service, et le relais a le sien.
 #
 # Durcissement, ligne par ligne :
 #   `read_only` — le système de fichiers du conteneur est immuable ; ce qui doit être écrit va dans
@@ -22,8 +22,9 @@
 #   `user` — jamais root. L'image de jadwal tourne déjà en `node` (uid 1000) ; PostgreSQL a besoin
 #     de démarrer en root pour préparer son volume, et redescend ensuite sur `postgres` tout seul.
 #
-# Les deux images sont épinglées par digest : `JADWAL_IMAGE` est fourni par le playbook et vaut
-# toujours `ghcr.io/…@sha256:…`, jamais une étiquette mouvante (ADR 0010).
+# Les images sont épinglées par digest : `JADWAL_IMAGE` est fourni par le playbook et vaut
+# toujours `ghcr.io/…@sha256:…`, jamais une étiquette mouvante (ADR 0010). `JADWAL_LIVE_IMAGE`
+# aussi, quand le direct est allumé.
 
 name: jadwal
 
@@ -183,6 +184,73 @@ services:
         max-size: '10m'
         max-file: '5'
 
+  # Le relais du direct (ADR 0055, ADR 0059) : la voix du poste « Diffuser », traduite, distribuée
+  # par langue à ceux qui écoutent.
+  #
+  # **Éteint par défaut**, de deux façons qui se tiennent l'une l'autre. Le service n'existe que
+  # sous le profil `direct`, que le playbook allume dans `compose.env` (`COMPOSE_PROFILES`) quand
+  # l'instance pose un traducteur ; sans lui, `up` ne le lance pas et `ps` ne le montre pas. Et le
+  # relais lui-même refuse de démarrer sans `JADWAL_LIVE_TRANSLATOR` : rien n'écoute.
+  #
+  # `${JADWAL_LIVE_IMAGE:-}` et non `:?` : Compose interpole **tout** le fichier, profils éteints
+  # compris (mesuré, Compose 5.7.1), et une variable obligatoire ferait échouer chaque commande
+  # d'une instance sans direct. Profil allumé et image vide, Compose refuse le projet (« neither an
+  # image nor a build context ») : l'oubli ne passe pas en silence.
+  #
+  # Une image à lui, pas celle de l'application : il ne porte ni le serveur web ni les scripts de la
+  # base, et l'application ne portera jamais la clé du traducteur.
+  #
+  # **Un réseau à lui, sans la base.** Le relais ne connaît ni comptes ni organisations : il n'a
+  # rien à faire sur le réseau où PostgreSQL écoute. Ce qu'il partage avec l'application tient en un
+  # secret, `JADWAL_LIVE_SECRET`, qui arrive à chacun par son propre fichier.
+  live:
+    profiles: [direct]
+    image: ${JADWAL_LIVE_IMAGE:-}
+    restart: unless-stopped
+    # Lu tel quel, comme les autres. Il porte le traducteur, le secret partagé, l'origine du site,
+    # les langues et les plafonds ; rien de la base, rien du courriel.
+    env_file:
+      - path: /etc/jadwal/live.env
+        format: raw
+    environment:
+      NODE_ENV: production
+    ports:
+      # La boucle locale, et elle seule, comme l'application : c'est Caddy qui la sert en `wss`.
+      - '127.0.0.1:${JADWAL_DIRECT_PORT:-3090}:8080'
+    networks: [direct]
+    volumes:
+      # Le compte des minutes du mois (ADR 0055) : le mois et un nombre, rien d'autre. Il doit
+      # survivre à un redémarrage, sans quoi le plafond ne plafonne rien. Le dossier est à `node`
+      # dans l'image ; un volume neuf en reprend le propriétaire. Sans ce volume, le système de
+      # fichiers étant en lecture seule, le relais refuse de démarrer : il ne compte pas en
+      # mémoire.
+      - direct:/app/etat
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Un sermon tient des liaisons ouvertes : à l'arrêt, le relais les ferme lui-même, et coupe
+    # celles qui traînent au bout de trois secondes (`apps/live/src/server.ts`). Dix secondes de
+    # marge avant que Docker ne le tue.
+    stop_grace_period: 10s
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+
   db:
     # PostgreSQL 18.6, même digest que docker-compose.dev.yml et que la CI : la version qui tourne
     # en production est celle contre laquelle les tests ont tourné.
@@ -226,6 +294,9 @@ networks:
     # Un réseau à nous, que le playbook crée et que rien d'autre ne rejoint. jadwal n'entre dans
     # aucun réseau qui ne soit à lui, et n'ouvre le sien à personne (ADR 0034).
     name: jadwal
+  direct:
+    # Le réseau du relais, seul dessus (ADR 0059). Rien ne le rejoint, et la base n'y est pas.
+    name: jadwal-direct
 
 volumes:
   pgdata:
@@ -242,3 +313,7 @@ volumes:
     # Pour répéter en local : un fichier de surcharge qui renomme ce volume, et un nom de projet à
     # part (`-p`).
     name: jadwal_pgdata
+  direct:
+    # Le compteur du direct. Le perdre remet le mois à zéro, donc lève le plafond de dépense :
+    # `retrait.yml` le garde, comme la base, sauf demande expresse.
+    name: jadwal_direct

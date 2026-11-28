@@ -3,6 +3,7 @@
  * Engendre l'avis des licences tierces pour ce qui est **réellement** embarqué.
  *
  *     node scripts/licences-tierces.mjs <arbre déployé> <relevé> [> LICENCES-TIERCES.md]
+ *     node scripts/licences-tierces.mjs <arbre déployé> --sans-code-incorpore
  *
  * ## Pourquoi il lit un arbre plutôt que le dépôt
  *
@@ -35,6 +36,11 @@
  * source, parce que c'est l'obligation propre à ces licences : celui qui reçoit le binaire doit
  * pouvoir obtenir la forme source des fichiers concernés.
  *
+ * Le relais du direct (`apps/live`) n'est pas empaqueté : `tsc` traduit ses fichiers un à un, et
+ * `ws` reste un paquet de son magasin. Son image le déclare par `--sans-code-incorpore`, à la
+ * place du relevé. C'est une option nommée, et non l'absence du relevé, qui reste un refus : un avis
+ * du serveur web qui aurait perdu son relevé ne doit pas passer pour celui d'un arbre sans code fondu.
+ *
  * ## Les données tierces
  *
  * Le serveur embarque aussi des données publiées par d'autres, qui ne sont pas des paquets : la
@@ -54,13 +60,16 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const SANS_CODE_INCORPORE = '--sans-code-incorpore';
 const [cible, releve] = process.argv.slice(2);
 if (!cible || !releve) {
 	process.stderr.write(
-		'usage : node scripts/licences-tierces.mjs <arbre deploye> <relevé du code incorporé>\n'
+		'usage : node scripts/licences-tierces.mjs <arbre deploye> <relevé du code incorporé>\n' +
+			`        node scripts/licences-tierces.mjs <arbre deploye> ${SANS_CODE_INCORPORE}\n`
 	);
 	process.exit(2);
 }
+const sansCodeIncorpore = releve === SANS_CODE_INCORPORE;
 const magasin = join(resolve(cible), 'node_modules', '.pnpm');
 
 /** Les environnements que le relevé doit couvrir, et ce que l'avis en dit. */
@@ -191,6 +200,7 @@ function refuser(message) {
 
 /** Ajoute les paquets du relevé, environnement par environnement. */
 function incorpores(trouves) {
+	if (sansCodeIncorpore) return trouves;
 	for (const [environnement, ou] of ENVIRONNEMENTS) {
 		const chemin = join(resolve(releve), `${environnement}.json`);
 		let contenu;
@@ -272,10 +282,19 @@ const lignes = [];
 lignes.push('# Licences des composants tiers embarqués dans jadwal');
 lignes.push('');
 lignes.push(
-	'jadwal est distribué sous licence MIT (voir `LICENSE`). Ce fichier est **engendré** par',
-	"`scripts/licences-tierces.mjs` à partir du contenu réel de l'image de production, après",
-	"l'élagage qui en retire tout ce qui n'est pas chargé à l'exécution, et du relevé que la",
-	'construction fait du code incorporé au serveur et au client (celui que reçoit le navigateur).',
+	...(sansCodeIncorpore
+		? [
+				'jadwal est distribué sous licence MIT (voir `LICENSE`). Ce fichier est **engendré** par',
+				"`scripts/licences-tierces.mjs` à partir du contenu réel de l'image, celle du relais du",
+				"direct. Aucun code tiers n'est fondu dans les fichiers construits : chaque composant tiers",
+				'est un paquet de son magasin, et le magasin est lu en entier.'
+			]
+		: [
+				'jadwal est distribué sous licence MIT (voir `LICENSE`). Ce fichier est **engendré** par',
+				"`scripts/licences-tierces.mjs` à partir du contenu réel de l'image de production, après",
+				"l'élagage qui en retire tout ce qui n'est pas chargé à l'exécution, et du relevé que la",
+				'construction fait du code incorporé au serveur et au client (celui que reçoit le navigateur).'
+			]),
 	"Il n'est pas tenu à la main : un composant ajouté ou retiré y apparaît ou en disparaît tout seul."
 );
 lignes.push('');

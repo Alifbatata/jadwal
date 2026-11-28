@@ -127,6 +127,25 @@ verifier(
 	`code ${sansReleve.status}`
 );
 
+// Le relais du direct n'est pas empaqueté : rien n'est fondu dans un fichier construit, son magasin
+// dit tout. Il le déclare par une option, jamais par l'absence du relevé, que l'avis du serveur web
+// doit continuer de refuser (plus haut).
+const relais = lancer(arbre, '--sans-code-incorpore');
+const avisDuRelais = relais.stdout ?? '';
+verifier(
+	'sans code incorporé, déclaré, il réussit sur le seul magasin',
+	relais.status === 0 &&
+		avisDuRelais.includes('## du-magasin 2.0.0') &&
+		avisDuRelais.includes('**1 composants tiers.**'),
+	relais.stderr?.trim() || avisDuRelais.match(/\*\*\d+ composants tiers\.\*\*/)?.[0]
+);
+verifier(
+	'et son avis ne parle pas d’un relevé qu’il n’a pas lu',
+	!/relevé|incorporé au/.test(avisDuRelais) &&
+		avisDuRelais.includes("Aucun code tiers n'est fondu dans les fichiers construits"),
+	avisDuRelais.split('\n').slice(2, 8).join(' ')
+);
+
 const sansServeur = releve('sans-serveur', { client: { packages: [], unknown: [] } });
 const r1 = lancer(arbre, sansServeur);
 verifier(

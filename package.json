@@ -31,6 +31,7 @@
 		"conditions:pdf": "node scripts/conditions-pdf.mjs",
 		"conditions:test": "node scripts/eprouver-conditions-pdf.mjs",
 		"image:test": "node scripts/eprouver-image.mjs",
+		"relais:test": "node scripts/eprouver-relais.mjs",
 		"parcours:test": "node scripts/eprouver-parcours.mjs",
 		"direct:test": "node scripts/eprouver-direct.mjs",
 		"garde:test": "node scripts/eprouver-garde-deploiement.mjs",
