@@ -109,7 +109,7 @@ export function readSettings(env: Environment): SettingsResult {
 		}
 		return number;
 	};
-	const port = integer('JADWAL_LIVE_PORT', 3100, 0, 65_535);
+	const port = integer('JADWAL_LIVE_PORT', 3400, 0, 65_535);
 	// Douze heures : au-delà, ce n'est plus un sermon, c'est un oubli.
 	const maxMinutes = integer('JADWAL_LIVE_MAX_MINUTES', 60, 1, 720);
 	const silenceSeconds = integer('JADWAL_LIVE_SILENCE_SECONDS', 30, 1, 3600);

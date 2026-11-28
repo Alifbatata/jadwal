@@ -91,7 +91,7 @@ describe('les réglages du direct, côté serveur web', () => {
 			readLiveSettings({
 				ORIGIN: 'http://localhost:3000',
 				JADWAL_LIVE_SECRET: SECRET,
-				JADWAL_LIVE_URL: 'ws://localhost:3100'
+				JADWAL_LIVE_URL: 'ws://localhost:3400'
 			})
 		).not.toBeNull();
 	});

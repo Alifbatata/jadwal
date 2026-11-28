@@ -23,7 +23,7 @@ describe('les réglages du relais', () => {
 			settings: {
 				translator: 'simulated',
 				host: '127.0.0.1',
-				port: 3100,
+				port: 3400,
 				secret: MINIMAL.JADWAL_LIVE_SECRET,
 				origin: 'http://localhost:3000',
 				languages: ['fr', 'de', 'it', 'en', 'sq', 'bs', 'tr'],
