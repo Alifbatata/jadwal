@@ -179,9 +179,12 @@
 <p class="details">{text.automatic}</p>
 <noscript><p class="alerte">{text.noScript}</p></noscript>
 
-<!-- Aucune des langues choisies par l'organisation n'est servie par ce relais : pas de bouton qui
-     mènerait à un refus (ADR 0056 amendée). Les réglages disent lesquelles choisir. -->
-{#if data.languages.length === 0}
+<!-- Deux cas sans bouton, qui mènerait à un refus. L'organisation ne propose pas l'écoute : personne
+     ne pourrait entendre ce direct (addendum de l'ADR 0057). Ou aucune des langues qu'elle a
+     choisies n'est servie par ce relais (ADR 0056 amendée). Les réglages disent quoi changer. -->
+{#if !data.listening}
+	<p class="alerte">{text.notOffered}</p>
+{:else if data.languages.length === 0}
 	<p class="alerte">{text.languages.unavailable}</p>
 {:else}
 	<form

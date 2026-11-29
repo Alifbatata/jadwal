@@ -382,8 +382,9 @@ async function main() {
 			await tx.execute(sql`set local jadwal.maintenance = 'on'`);
 			await tx.execute(sql`
 				insert into "organization" ("id", "slug", "name", "time_zone", "default_language",
-					"enabled_language")
-				values (${organizationId}, ${SLUG}, ${ORGANISATION}, 'Europe/Zurich', 'fr', array['fr'])
+					"enabled_language", "live_listening")
+				values (${organizationId}, ${SLUG}, ${ORGANISATION}, 'Europe/Zurich', 'fr', array['fr'],
+					true)
 			`);
 			await tx.execute(sql`
 				insert into "user" ("id", "email", "name", "email_verified")

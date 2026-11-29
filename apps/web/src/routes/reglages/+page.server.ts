@@ -127,6 +127,17 @@ function enColonnes(infos: Infos) {
 	};
 }
 
+/** « Proposer l'écoute » (addendum de l'ADR 0057). */
+async function readLiveListening(tx: Transaction): Promise<boolean> {
+	const ligne = rows<{ live_listening: boolean }>(
+		await tx.execute(sql`
+			select "live_listening" from "organization" where "id" = (select jadwal.current_org_id())
+		`)
+	)[0];
+	if (!ligne) throw new Error('aucune organisation dans le contexte courant');
+	return ligne.live_listening;
+}
+
 /** Les langues du direct que l'organisation a choisies (ADR 0056 amendée). */
 async function readLiveLanguages(tx: Transaction): Promise<string[]> {
 	const ligne = rows<{ live_language: string[] }>(
@@ -145,10 +156,12 @@ export const load: PageServerLoad = async (event) => {
 		const settings = await readSettings(tx);
 		return {
 			organisation: settings,
-			// Les langues du direct, quand il est réglé sur cette instance : celles que le relais sert,
-			// et parmi elles, celles que l'organisation a choisies. Sans direct, rien n'est proposé.
+			// Le direct, quand il est réglé sur cette instance : l'écoute proposée ou non, les langues
+			// que le relais sert, et parmi elles, celles que l'organisation a choisies. Sans direct,
+			// rien n'est proposé.
 			direct: live
 				? {
+						ecoute: await readLiveListening(tx),
 						offertes: live.languages,
 						choisies: broadcastLanguages(await readLiveLanguages(tx), live.languages)
 					}
@@ -322,6 +335,39 @@ export const actions: Actions = {
 		}
 		// La page dit ce qui est fait, et non « mis à jour » : allumées ou éteintes.
 		return { moduleChange: true, allume };
+	},
+
+	/**
+	 * « Proposer l'écoute » (addendum de l'ADR 0057) : éteinte, la page publique n'a ni onglet
+	 * « Direct » ni vue d'écoute, et le poste « Diffuser » ne lance aucun direct. Un formulaire à
+	 * part de celui des langues, comme les heures de prière : un envoi des langues ne l'éteint
+	 * jamais. Un choix inchangé n'écrit rien. Le geste n'existe que si le direct est réglé ici.
+	 */
+	ecoute: async (event) => {
+		mustHaveLive();
+		const context = await mustAdminister(event);
+		const form = await event.request.formData();
+		const choix = String(form.get('propose') ?? '');
+		if (choix !== 'oui' && choix !== 'non') {
+			return fail(400, { error: 'unknownListening' as const });
+		}
+		const propose = choix === 'oui';
+		await withSessionOrg(context, async (tx) => {
+			const avant = await readLiveListening(tx);
+			if (avant === propose) return;
+			await tx.execute(sql`
+				update "organization" set "live_listening" = ${propose}, "updated_at" = now()
+				where "id" = ${context.organizationId}
+			`);
+			await record(tx, context.organizationId, context.userId, {
+				action: 'organization.live_listening',
+				targetTable: 'organization',
+				targetId: context.organizationId,
+				before: { liveListening: avant },
+				after: { liveListening: propose }
+			});
+		});
+		return { ecouteChange: true, propose };
 	},
 
 	/**

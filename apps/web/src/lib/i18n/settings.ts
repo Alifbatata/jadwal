@@ -145,6 +145,8 @@ interface SettingsTexts {
 		readonly noLiveLanguage: string;
 		/** Les langues du direct : une que le relais ne sert pas, venue d'un formulaire forgé. */
 		readonly unknownLiveLanguage: string;
+		/** « Proposer l'écoute » : ni oui ni non, venu d'un formulaire forgé. */
+		readonly unknownListening: string;
 	};
 	/**
 	 * Les langues du direct (ADR 0056 amendée), quand il est réglé sur cette instance : la section ne
@@ -152,6 +154,16 @@ interface SettingsTexts {
 	 */
 	readonly live: {
 		readonly title: string;
+		/**
+		 * « Proposer l'écoute » (addendum de l'ADR 0057) : l'état, le bouton qui le change, et ce que
+		 * l'écran dit après.
+		 */
+		readonly listeningOn: string;
+		readonly listeningOff: string;
+		readonly offer: string;
+		readonly withdraw: string;
+		readonly offered: string;
+		readonly withdrawn: string;
 		readonly legend: string;
 		readonly help: string;
 		readonly save: string;
@@ -245,7 +257,15 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			legend: 'Langues de traduction du direct',
 			help: 'Le sermon est traduit vers les langues cochées. L’écran « Diffuser » ne propose qu’elles ; chaque langue traduite se paie.',
 			save: 'Enregistrer les langues du direct',
-			saved: 'Les langues du direct sont enregistrées.'
+			saved: 'Les langues du direct sont enregistrées.',
+			listeningOn:
+				'Vous proposez l’écoute : votre page publique a un onglet « Direct », où chacun écoute le sermon traduit dans sa langue.',
+			listeningOff:
+				'Vous ne proposez pas l’écoute : votre page publique n’a pas d’onglet « Direct », et l’écran « Diffuser » ne lance aucun direct.',
+			offer: 'Proposer l’écoute',
+			withdraw: 'Ne plus proposer l’écoute',
+			offered: 'Votre page publique propose maintenant l’écoute.',
+			withdrawn: 'Votre page publique ne propose plus l’écoute.'
 		},
 		errors: {
 			infoTooLong: 'Un des textes est trop long. Raccourcissez-le, puis enregistrez de nouveau.',
@@ -263,7 +283,8 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			prayerStillUsed:
 				'L’heure de certains cours se règle sur une prière, ou une prière du vendredi existe. Donnez à ces cours une heure fixe ou supprimez-les avant de désactiver les heures de prière.',
 			noLiveLanguage: 'Cochez au moins une langue pour le direct.',
-			unknownLiveLanguage: 'Cette langue n’est pas proposée pour le direct.'
+			unknownLiveLanguage: 'Cette langue n’est pas proposée pour le direct.',
+			unknownListening: 'Ce choix n’existe pas. Proposez l’écoute, ou cessez de la proposer.'
 		}
 	},
 	de: {
@@ -351,7 +372,15 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			legend: 'Übersetzungssprachen der Übertragung',
 			help: 'Die Predigt wird in die angekreuzten Sprachen übersetzt. Der Bildschirm „Übertragen“ bietet nur diese an; jede übersetzte Sprache kostet.',
 			save: 'Sprachen der Übertragung speichern',
-			saved: 'Die Sprachen der Übertragung sind gespeichert.'
+			saved: 'Die Sprachen der Übertragung sind gespeichert.',
+			listeningOn:
+				'Das Zuhören wird angeboten: Ihre öffentliche Seite hat einen Reiter „Live“, auf dem alle die übersetzte Predigt in ihrer Sprache hören.',
+			listeningOff:
+				'Das Zuhören wird nicht angeboten: Ihre öffentliche Seite hat keinen Reiter „Live“, und der Bildschirm „Übertragen“ startet keine Übertragung.',
+			offer: 'Zuhören anbieten',
+			withdraw: 'Zuhören nicht mehr anbieten',
+			offered: 'Das Zuhören wird jetzt auf Ihrer öffentlichen Seite angeboten.',
+			withdrawn: 'Das Zuhören wird auf Ihrer öffentlichen Seite nicht mehr angeboten.'
 		},
 		errors: {
 			infoTooLong: 'Einer der Texte ist zu lang. Kürzen Sie ihn und speichern Sie erneut.',
@@ -369,7 +398,9 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			prayerStillUsed:
 				'Die Uhrzeit mancher Kurse richtet sich nach einem Gebet, oder es gibt ein Freitagsgebet. Geben Sie diesen Kursen eine feste Uhrzeit oder löschen Sie sie, bevor Sie die Gebetszeiten deaktivieren.',
 			noLiveLanguage: 'Kreuzen Sie mindestens eine Sprache für die Übertragung an.',
-			unknownLiveLanguage: 'Diese Sprache wird für die Übertragung nicht angeboten.'
+			unknownLiveLanguage: 'Diese Sprache wird für die Übertragung nicht angeboten.',
+			unknownListening:
+				'Diese Auswahl gibt es nicht. Bieten Sie das Zuhören an, oder hören Sie damit auf.'
 		}
 	},
 	it: {
@@ -457,7 +488,15 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			legend: 'Lingue di traduzione della diretta',
 			help: 'Il sermone viene tradotto nelle lingue selezionate. La schermata «Trasmetti» propone solo queste; ogni lingua tradotta ha un costo.',
 			save: 'Salva le lingue della diretta',
-			saved: 'Le lingue della diretta sono state salvate.'
+			saved: 'Le lingue della diretta sono state salvate.',
+			listeningOn:
+				'L’ascolto è proposto: la tua pagina pubblica ha una scheda «Diretta», dove ognuno ascolta il sermone tradotto nella sua lingua.',
+			listeningOff:
+				'L’ascolto non è proposto: la tua pagina pubblica non ha una scheda «Diretta», e la schermata «Trasmetti» non avvia nessuna diretta.',
+			offer: 'Proponi l’ascolto',
+			withdraw: 'Non proporre più l’ascolto',
+			offered: 'L’ascolto è ora proposto sulla tua pagina pubblica.',
+			withdrawn: 'L’ascolto non è più proposto sulla tua pagina pubblica.'
 		},
 		errors: {
 			infoTooLong: 'Uno dei testi è troppo lungo. Accorcialo, poi salva di nuovo.',
@@ -475,7 +514,8 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			prayerStillUsed:
 				'L’ora di alcuni corsi dipende da una preghiera, oppure esiste una preghiera del venerdì. Dai a questi corsi un orario fisso o eliminali prima di disattivare gli orari di preghiera.',
 			noLiveLanguage: 'Seleziona almeno una lingua per la diretta.',
-			unknownLiveLanguage: 'Questa lingua non è proposta per la diretta.'
+			unknownLiveLanguage: 'Questa lingua non è proposta per la diretta.',
+			unknownListening: 'Questa scelta non esiste. Proponi l’ascolto, oppure smetti di proporlo.'
 		}
 	},
 	en: {
@@ -563,7 +603,15 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			legend: 'Translation languages of the broadcast',
 			help: 'The sermon is translated into the ticked languages. The “Broadcast” screen offers only these; each translated language costs money.',
 			save: 'Save the broadcast languages',
-			saved: 'The broadcast languages have been saved.'
+			saved: 'The broadcast languages have been saved.',
+			listeningOn:
+				'Listening is offered: your public page has a “Live” tab, where everyone hears the translated sermon in their own language.',
+			listeningOff:
+				'Listening is not offered: your public page has no “Live” tab, and the “Broadcast” screen starts no broadcast.',
+			offer: 'Offer listening',
+			withdraw: 'Stop offering listening',
+			offered: 'Your public page now offers listening.',
+			withdrawn: 'Your public page no longer offers listening.'
 		},
 		errors: {
 			infoTooLong: 'One of the texts is too long. Shorten it, then save again.',
@@ -581,7 +629,8 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			prayerStillUsed:
 				'Some courses have their time set by a prayer, or a Friday prayer exists. Give these courses a fixed time or delete them before switching off prayer times.',
 			noLiveLanguage: 'Tick at least one language for the broadcast.',
-			unknownLiveLanguage: 'This language is not offered for the broadcast.'
+			unknownLiveLanguage: 'This language is not offered for the broadcast.',
+			unknownListening: 'This choice does not exist. Offer listening, or stop offering it.'
 		}
 	},
 	ar: {
@@ -673,7 +722,15 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			legend: 'لغات تَرْجَمَة البث',
 			help: 'تُترجَم الخُطْبة إلى اللغات المحددة. لا تعرض شاشة «البث» سواها، وكل لغة مترجمة لها تكلفة.',
 			save: 'حفظ لغات البث',
-			saved: 'حُفظت لغات البث.'
+			saved: 'حُفظت لغات البث.',
+			listeningOn:
+				'الاستماع متاح: في صفحتك العامة تبويب «مباشر»، يستمع فيه كل واحد إلى الخُطْبة مترجَمة بلغته.',
+			listeningOff:
+				'الاستماع غير متاح: ليس في صفحتك العامة تبويب «مباشر»، ولا تبدأ شاشة «البث» أي بث.',
+			offer: 'إتاحة الاستماع',
+			withdraw: 'إيقاف إتاحة الاستماع',
+			offered: 'صار الاستماع متاحًا في صفحتك العامة.',
+			withdrawn: 'لم يعد الاستماع متاحًا في صفحتك العامة.'
 		},
 		errors: {
 			infoTooLong: 'يوجد نص طويل جدًّا. اختصره ثم احفظ من جديد.',
@@ -691,7 +748,8 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			prayerStillUsed:
 				'بعض الدروس مضبوط وقتها على صلاة، أو توجد صلاة جمعة. امنح هذه الدروس وقتًا ثابتًا أو احذفها قبل إيقاف مواقيت الصلاة.',
 			noLiveLanguage: 'حدّد لغة واحدة أو أكثر للبث.',
-			unknownLiveLanguage: 'هذه اللغة غير متاحة للبث.'
+			unknownLiveLanguage: 'هذه اللغة غير متاحة للبث.',
+			unknownListening: 'هذا الخِيار غير موجود. أتِح الاستماع أو أوقف إتاحته.'
 		}
 	}
 };

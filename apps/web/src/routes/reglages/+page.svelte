@@ -72,6 +72,9 @@
 	<p class="succes" role="status">{form.allume ? text.turnedOn : text.turnedOff}</p>
 {/if}
 {#if form && 'infosEnregistrees' in form}<p class="succes" role="status">{text.infoSaved}</p>{/if}
+{#if form && 'ecouteChange' in form}
+	<p class="succes" role="status">{form.propose ? text.live.offered : text.live.withdrawn}</p>
+{/if}
 {#if form && 'directChange' in form}<p class="succes" role="status">{text.live.saved}</p>{/if}
 {#if form && 'salleAjoutee' in form}<p class="succes" role="status">{text.roomAdded}</p>{/if}
 {#if form && 'salleSupprimee' in form}<p class="succes" role="status">{text.roomDeleted}</p>{/if}
@@ -348,11 +351,26 @@
 	{/if}
 </section>
 
-<!-- Les langues du direct (ADR 0056 amendée), quand il est réglé sur cette instance : celles que le
-     relais sert, cochées si l'organisation les a choisies. L'écran « Diffuser » n'offre qu'elles. -->
+<!-- Le direct, quand il est réglé sur cette instance (docs/maquettes/le-direct.md). D'abord l'écoute,
+     proposée ou non, d'un bouton à part comme les heures de prière (addendum de l'ADR 0057) ; puis
+     les langues que le relais sert, cochées si l'organisation les a choisies. L'écran « Diffuser »
+     n'offre qu'elles (ADR 0056 amendée). -->
 {#if data.direct}
 	<section aria-labelledby="direct-titre">
 		<h2 id="direct-titre">{text.live.title}</h2>
+		{#if data.direct.ecoute}
+			<p>{text.live.listeningOn}</p>
+			<form method="post" action="?/ecoute">
+				<input type="hidden" name="propose" value="non" />
+				<button type="submit">{text.live.withdraw}</button>
+			</form>
+		{:else}
+			<p>{text.live.listeningOff}</p>
+			<form method="post" action="?/ecoute">
+				<input type="hidden" name="propose" value="oui" />
+				<button type="submit">{text.live.offer}</button>
+			</form>
+		{/if}
 		<form method="post" action="?/languesDirect" class="colonne">
 			<fieldset class="cases">
 				<legend>{text.live.legend}</legend>

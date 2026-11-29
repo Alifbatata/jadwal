@@ -160,7 +160,23 @@ interface SuperAdminTexts {
 		/** Le nom du champ qui porte le lien, pour les lecteurs d'écran (`aria-label`). */
 		readonly linkLabel: string;
 	};
+	/**
+	 * Les langues du direct d'une organisation neuve (addendum de l'ADR 0056), quand le direct est
+	 * réglé sur l'instance : la section ne se montre pas sinon.
+	 */
+	readonly liveDefaults: {
+		readonly title: string;
+		readonly intro: string;
+		readonly legend: string;
+		readonly help: string;
+		readonly save: string;
+		readonly saved: string;
+	};
 	readonly errors: {
+		/** Les langues par défaut : aucune cochée. */
+		readonly noLiveLanguage: string;
+		/** Les langues par défaut : une que le relais ne sert pas, venue d'un formulaire forgé. */
+		readonly unknownLiveLanguage: string;
 		readonly nameRequired: string;
 		/** Les trois erreurs d'adresse finissent sur l'exemple d'adresse que la page leur donne. */
 		readonly invalidAddress: (example: string) => string;
@@ -292,7 +308,19 @@ export const superAdminTexts: Translations<SuperAdminTexts> = {
 			resultLog: 'Ce lien est noté dans le registre des accès du super-admin.',
 			linkLabel: 'Lien de connexion de secours'
 		},
+		liveDefaults: {
+			title: 'Le direct : langues par défaut',
+			intro:
+				'Une organisation créée ici reçoit ces langues pour son direct ; sa personne responsable les change ensuite dans ses réglages. Les organisations qui existent déjà gardent les leurs : pour changer celles d’une organisation, entrez dans son espace, puis allez dans ses réglages.',
+			legend: 'Langues par défaut du direct',
+			help: 'Seules figurent ici les langues que ce service sait diffuser. Une organisation neuve n’offre son direct qu’après que sa personne responsable a touché « Proposer l’écoute ».',
+			save: 'Enregistrer les langues par défaut',
+			saved:
+				'Les langues par défaut du direct sont enregistrées. Elles valent pour les organisations créées dès à présent.'
+		},
 		errors: {
+			noLiveLanguage: 'Cochez au moins une langue.',
+			unknownLiveLanguage: 'Ce service ne diffuse pas cette langue.',
 			nameRequired: 'Écrivez le nom de l’organisation.',
 			invalidAddress: (example) =>
 				`Cette adresse ne convient pas. Elle ne peut contenir que des lettres minuscules sans accent ni cédille, des chiffres et des traits d’union, un seul entre deux mots, jamais au début ni à la fin. Exemple : ${example}`,
@@ -421,7 +449,19 @@ export const superAdminTexts: Translations<SuperAdminTexts> = {
 			resultLog: 'Dieser Link wird im Zugriffsprotokoll des Super-Admins festgehalten.',
 			linkLabel: 'Notfall-Anmeldelink'
 		},
+		liveDefaults: {
+			title: 'Die Übertragung: Standardsprachen',
+			intro:
+				'Eine hier erstellte Organisation erhält diese Sprachen für ihre Übertragung; ihre verantwortliche Person ändert sie danach in den Einstellungen. Bestehende Organisationen behalten ihre eigenen: Um die Sprachen einer Organisation zu ändern, betreten Sie ihren Bereich und öffnen Sie dort die Einstellungen.',
+			legend: 'Standardsprachen der Übertragung',
+			help: 'Angeboten werden nur die Sprachen, die dieser Dienst überträgt. Eine neue Organisation bietet ihre Übertragung erst an, wenn ihre verantwortliche Person auf „Zuhören anbieten“ getippt hat.',
+			save: 'Standardsprachen speichern',
+			saved:
+				'Die Standardsprachen der Übertragung sind gespeichert. Sie gelten für Organisationen, die ab jetzt erstellt werden.'
+		},
 		errors: {
+			noLiveLanguage: 'Kreuzen Sie mindestens eine Sprache an.',
+			unknownLiveLanguage: 'Dieser Dienst überträgt diese Sprache nicht.',
 			nameRequired: 'Geben Sie den Namen der Organisation ein.',
 			invalidAddress: (example) =>
 				`Diese Adresse ist nicht möglich. Sie darf nur Kleinbuchstaben ohne Umlaute und Akzente, Ziffern und Bindestriche enthalten, nur einen Bindestrich zwischen zwei Wörtern und keinen am Anfang oder am Ende. Beispiel: ${example}`,
@@ -550,7 +590,19 @@ export const superAdminTexts: Translations<SuperAdminTexts> = {
 			resultLog: 'Questo link viene annotato nel registro degli accessi del super-admin.',
 			linkLabel: 'Link di accesso di emergenza'
 		},
+		liveDefaults: {
+			title: 'La diretta: lingue predefinite',
+			intro:
+				'Un’organizzazione creata qui riceve queste lingue per la sua diretta; la sua persona responsabile le cambia poi nelle sue impostazioni. Le organizzazioni che esistono già mantengono le loro: per cambiare quelle di un’organizzazione, entra nel suo spazio, poi vai nelle sue impostazioni.',
+			legend: 'Lingue predefinite della diretta',
+			help: 'Sono proposte solo le lingue che questo servizio trasmette. Una nuova organizzazione offre la sua diretta solo dopo che la sua persona responsabile ha toccato «Proponi l’ascolto».',
+			save: 'Salva le lingue predefinite',
+			saved:
+				'Le lingue predefinite della diretta sono state salvate. Valgono per le organizzazioni create da adesso in poi.'
+		},
 		errors: {
+			noLiveLanguage: 'Seleziona almeno una lingua.',
+			unknownLiveLanguage: 'Questo servizio non trasmette questa lingua.',
 			nameRequired: 'Scrivi il nome dell’organizzazione.',
 			invalidAddress: (example) =>
 				`Questo indirizzo non va bene. Può contenere solo lettere minuscole senza accenti, cifre e trattini, un solo trattino tra due parole, mai all’inizio né alla fine. Esempio: ${example}`,
@@ -679,7 +731,19 @@ export const superAdminTexts: Translations<SuperAdminTexts> = {
 			resultLog: 'This link is recorded in the super admin access log.',
 			linkLabel: 'Emergency sign-in link'
 		},
+		liveDefaults: {
+			title: 'The broadcast: default languages',
+			intro:
+				'An organisation created here receives these languages for its broadcast; its person in charge then changes them in its settings. Organisations that already exist keep their own: to change those of an organisation, enter its space, then go to its settings.',
+			legend: 'Default broadcast languages',
+			help: 'Only the languages this service broadcasts are offered. A new organisation offers its broadcast only once its person in charge has tapped “Offer listening”.',
+			save: 'Save the default languages',
+			saved:
+				'The default broadcast languages have been saved. They apply to organisations created from now on.'
+		},
 		errors: {
+			noLiveLanguage: 'Tick at least one language.',
+			unknownLiveLanguage: 'This service does not broadcast this language.',
 			nameRequired: 'Write the name of the organisation.',
 			invalidAddress: (example) =>
 				`This address cannot be used. It may contain only lower-case letters without accents, digits and hyphens, a single hyphen between two words, never at the start or the end. Example: ${example}`,
@@ -800,7 +864,18 @@ export const superAdminTexts: Translations<SuperAdminTexts> = {
 			resultLog: 'يسجل هذا الرابط في سجل دخول المشرف العام.',
 			linkLabel: 'رابط دخول احتياطي'
 		},
+		liveDefaults: {
+			title: 'البث المباشر: اللغات الافتراضية',
+			intro:
+				'تتلقى المنظمة التي تُنشأ هنا هذه اللغات لبثها، ثم يغيّرها الشخص المسؤول عنها في إعداداتها. أما المنظمات الموجودة فتحتفظ بلغاتها: لتغيير لغات منظمة ما، ادخل مساحتها ثم افتح إعداداتها.',
+			legend: 'لغات البث الافتراضية',
+			help: 'لا تُعرض إلا اللغات التي تبث بها هذه الخدمة. ولا تتيح المنظمة الجديدة بثها إلا بعد أن يضغط الشخص المسؤول عنها على «إتاحة الاستماع».',
+			save: 'حفظ اللغات الافتراضية',
+			saved: 'حُفظت لغات البث الافتراضية، وهي تسري على المنظمات التي تُنشأ من الْآنَ.'
+		},
 		errors: {
+			noLiveLanguage: 'حدّد لغة واحدة أو أكثر.',
+			unknownLiveLanguage: 'لا تبث هذه الخدمة بهذه اللغة.',
 			nameRequired: 'اكتب اسم المؤسسة.',
 			invalidAddress: (example) =>
 				`هذا العنوان غير مقبول. لا يجوز أن يحتوي إلا على أحرف لاتينية صغيرة بلا علامات، وأرقام، وشرطات غير متتالية، ولا شرطة في أوله ولا في آخره. مثال: ${example}`,

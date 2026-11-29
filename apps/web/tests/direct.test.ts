@@ -11,6 +11,9 @@
 //   - les langues du direct sont celles que l'organisation a choisies dans ses réglages, croisées
 //     avec celles du relais : l'écran n'offre qu'elles, le jeton les porte, le relais refuse les
 //     autres ;
+//   - « proposer l'écoute » : éteint, ni onglet, ni vue d'écoute, ni direct (addendum de
+//     l'ADR 0057) ; les langues par défaut de l'instance, que le super-admin fixe et dont une
+//     organisation neuve hérite (addendum de l'ADR 0056) ;
 //   - le micro et la liaison vers le relais ne sont ouverts, dans les en-têtes, que sur cet écran ;
 //   - le jeton que le serveur web signe est **accepté par le relais**, et le code du poste
 //     (`src/lib/direct/session.ts`) conduit un direct entier : ce qu'il envoie arrive à une
@@ -260,9 +263,9 @@ beforeAll(async () => {
 	await maintenance(async (tx) => {
 		await tx.execute(sql`
 			insert into "organization" ("id", "slug", "name", "time_zone", "default_language",
-				"enabled_language", "live_language")
+				"enabled_language", "live_language", "live_listening")
 			values (${organizationId}, ${SLUG}, ${ORGANISATION}, 'Europe/Zurich', 'fr', array['fr'],
-				${`{${LANGUES_DE_L_ORGANISATION.join(',')}}`}::text[])
+				${`{${LANGUES_DE_L_ORGANISATION.join(',')}}`}::text[], true)
 		`);
 		for (const [email, userId] of Object.entries(userIds)) {
 			await tx.execute(sql`
@@ -365,6 +368,24 @@ describe('sans réglage, le direct n’existe pas', () => {
 		const settings = await (await get(sans, '/reglages', cookies[RESPONSABLE])).text();
 		expect(settings).toContain('?/enregistrer');
 		expect(settings).not.toContain('?/languesDirect');
+		expect(settings).not.toContain('?/ecoute');
+		expect(
+			(await postForm(sans, '/reglages?/ecoute', { propose: 'non' }, cookies[RESPONSABLE])).status
+		).toBe(404);
+		// Ni les langues par défaut dans la console du super-admin.
+		const consoleScreen = await get(sans, '/super-admin', cookies[EXPLOITANT]);
+		expect(consoleScreen.status).toBe(200);
+		expect(await consoleScreen.text()).not.toContain('?/languesDirect');
+		expect(
+			(
+				await postForm(
+					sans,
+					'/super-admin?/languesDirect',
+					{ liveLanguages: 'fr' },
+					cookies[EXPLOITANT]
+				)
+			).status
+		).toBe(404);
 		const { id } = await membershipOf(EDITEUR);
 		expect(
 			(
@@ -1085,4 +1106,204 @@ describe('l’écoute, dans la page publique (ADR 0057)', () => {
 			}
 		}
 	);
+});
+
+describe('proposer l’écoute : le réglage de l’organisation, dans ses Réglages', () => {
+	const ECOUTE = `/m/${SLUG}?vue=direct`;
+
+	/** Le réglage, relevé par le propriétaire. */
+	async function listening(): Promise<boolean | undefined> {
+		const [row] = await maintenance(async (tx) =>
+			rows<{ live_listening: boolean }>(
+				await tx.execute(
+					sql`select "live_listening" from "organization" where "id" = ${organizationId}`
+				)
+			)
+		);
+		return row?.live_listening;
+	}
+
+	const propose = (value: string, email = RESPONSABLE) =>
+		postForm(avec, '/reglages?/ecoute', { propose: value }, cookies[email]);
+
+	it('shows the responsible person that listening is offered, and the button to stop it', async () => {
+		const html = await (await get(avec, '/reglages', cookies[RESPONSABLE])).text();
+		expect(html).toContain('?/ecoute');
+		const text = visibleText(html);
+		expect(text).toContain('Vous proposez l’écoute');
+		expect(text).toContain('Ne plus proposer l’écoute');
+	});
+
+	it('refuses an editor, and a value that is neither yes nor no', async () => {
+		expect((await propose('non', EDITEUR)).status).toBe(303);
+		for (const value of ['peut-etre', '']) {
+			expect((await propose(value)).status, value).toBe(400);
+		}
+		expect(await listening()).toBe(true);
+		expect(await journalOf('organization.live_listening')).toEqual([]);
+	});
+
+	it('is turned off by the responsible person: no tab, the week, no direct, a line in the journal', async () => {
+		const response = await propose('non');
+		expect(response.status).toBe(200);
+		expect(visibleText(await response.text())).toContain(
+			'Votre page publique ne propose plus l’écoute.'
+		);
+		expect(await listening()).toBe(false);
+		// La page publique : ni onglet, ni vue d'écoute, ni liaison ouverte.
+		expect(await (await get(avec, `/m/${SLUG}`)).text()).not.toContain('vue=direct');
+		const vue = await get(avec, ECOUTE);
+		expect(await vue.text()).not.toContain('data-jadwal-ecoute');
+		expect(vue.headers.get('content-security-policy')).not.toContain(liveUrl);
+		// Le poste « Diffuser » le dit, sans bouton, et le jeton est refusé, même au super-admin.
+		const screen = await (await get(avec, '/direct', cookies[RESPONSABLE])).text();
+		expect(visibleText(screen)).toContain('L’écoute n’est pas proposée sur la page publique');
+		expect(visibleText(screen)).not.toContain('Commencer le direct');
+		expect(screen).not.toMatch(/<input\b[^>]*name="languages"/);
+		for (const email of [RESPONSABLE, DIFFUSEUR, EXPLOITANT]) {
+			expect((await askToken(avec, cookies[email])).status, email).toBe(409);
+		}
+		// Les Réglages proposent de la rallumer ; les langues restent, et se règlent toujours.
+		const settings = await (await get(avec, '/reglages', cookies[RESPONSABLE])).text();
+		expect(visibleText(settings)).toContain('Vous ne proposez pas l’écoute');
+		expect(visibleText(settings)).toContain('Proposer l’écoute');
+		expect(settings).toContain('?/languesDirect');
+		expect(await storedLiveLanguages()).toEqual(LANGUES_DE_L_ORGANISATION);
+		expect(await journalOf('organization.live_listening')).toEqual([
+			{ actor_id: userIds[RESPONSABLE], after: { liveListening: false } }
+		]);
+	});
+
+	it('is turned on again by the super-admin entered, and the journal names him', async () => {
+		const response = await propose('oui', EXPLOITANT);
+		expect(response.status).toBe(200);
+		expect(visibleText(await response.text())).toContain(
+			'Votre page publique propose maintenant l’écoute.'
+		);
+		expect(await listening()).toBe(true);
+		expect(await (await get(avec, ECOUTE)).text()).toContain('data-jadwal-ecoute');
+		expect((await askToken(avec, cookies[RESPONSABLE])).status).toBe(200);
+		expect((await journalOf('organization.live_listening')).at(-1)).toEqual({
+			actor_id: userIds[EXPLOITANT],
+			after: { liveListening: true }
+		});
+	});
+
+	it('writes nothing when nothing changes', async () => {
+		expect((await propose('oui')).status).toBe(200);
+		expect(await listening()).toBe(true);
+		expect(await journalOf('organization.live_listening')).toHaveLength(2);
+	});
+});
+
+describe('les langues par défaut de l’instance, dans la console du super-admin', () => {
+	const SEPT = ['fr', 'de', 'it', 'en', 'sq', 'bs', 'tr'];
+	const NEUVE = 'direct-organisation-neuve';
+	let superAdminHandle: DatabaseHandle;
+
+	/** La ligne de l'instance, relevée par le propriétaire. */
+	async function instance(): Promise<{ live_language: string[]; updated_by: string | null }> {
+		const [row] = await maintenance(async (tx) =>
+			rows<{ live_language: string[]; updated_by: string | null }>(
+				await tx.execute(sql`select "live_language", "updated_by" from "instance_setting"`)
+			)
+		);
+		return row as { live_language: string[]; updated_by: string | null };
+	}
+
+	const save = (liveLanguages: string | readonly string[], email = EXPLOITANT) =>
+		postForm(avec, '/super-admin?/languesDirect', { liveLanguages }, cookies[email]);
+
+	beforeAll(() => {
+		superAdminHandle = createDatabase({
+			role: 'superadmin',
+			overrides: { database: testDatabase }
+		});
+	});
+
+	afterAll(async () => {
+		// La ligne est commune à toute la base de test : elle repart comme elle est née.
+		await maintenance(async (tx) => {
+			await tx.execute(sql`update "instance_setting"
+				set "live_language" = ${`{${SEPT.join(',')}}`}::text[], "updated_by" = null`);
+			await tx.execute(sql`delete from "organization" where "slug" = ${NEUVE}`);
+		});
+		await superAdminHandle?.close();
+	});
+
+	it('shows the super-admin the languages the relay serves, checked as the instance has them', async () => {
+		const html = await (await get(avec, '/super-admin', cookies[EXPLOITANT])).text();
+		expect(html).toContain('?/languesDirect');
+		expect(visibleText(html)).toContain('Le direct : langues par défaut');
+		const box = (language: string) =>
+			html.match(
+				new RegExp(`<input\\b[^>]*name="liveLanguages"[^>]*value="${language}"[^>]*>`)
+			)?.[0];
+		for (const language of liveLanguages) expect(box(language), language).toMatch(/\bchecked\b/);
+		expect(box('it')).toBeUndefined();
+		expect(box('sq')).toBeUndefined();
+	});
+
+	it('refuses anyone but the super-admin, an empty choice and a language the relay does not serve', async () => {
+		expect((await save('fr', RESPONSABLE)).status).toBe(303);
+		for (const liveLanguages of [[], ['it'], ['xx']]) {
+			expect((await save(liveLanguages)).status, JSON.stringify(liveLanguages)).toBe(400);
+		}
+		expect(await instance()).toEqual({ live_language: SEPT, updated_by: null });
+	});
+
+	it('saves the choice, keeps what the relay does not serve, signs it, and registers the request', async () => {
+		const before = await superAdminHandle.db.execute(
+			sql`select count(*)::int as n from "admin_access_log"
+				where "actor_id" = ${userIds[EXPLOITANT]} and "action" = 'write' and "route" = '/super-admin'`
+		);
+		const response = await save(['fr', 'tr']);
+		expect(response.status).toBe(200);
+		expect(visibleText(await response.text())).toContain(
+			'Les langues par défaut du direct sont enregistrées.'
+		);
+		// L'allemand, servi et décoché, part ; l'italien, l'anglais, l'albanais et le bosnien, que ce
+		// relais ne sert pas, restent : l'écran ne les montrait pas.
+		expect(await instance()).toEqual({
+			live_language: ['fr', 'tr', 'it', 'en', 'sq', 'bs'],
+			updated_by: userIds[EXPLOITANT]
+		});
+		// L'écran coche ce que l'instance porte : l'allemand, retiré, ne l'est plus.
+		const html = await (await get(avec, '/super-admin', cookies[EXPLOITANT])).text();
+		const box = (language: string) =>
+			html.match(
+				new RegExp(`<input\\b[^>]*name="liveLanguages"[^>]*value="${language}"[^>]*>`)
+			)?.[0];
+		expect(box('fr')).toMatch(/\bchecked\b/);
+		expect(box('tr')).toMatch(/\bchecked\b/);
+		expect(box('de')).toBeDefined();
+		expect(box('de')).not.toMatch(/\bchecked\b/);
+		const after = await superAdminHandle.db.execute(
+			sql`select count(*)::int as n from "admin_access_log"
+				where "actor_id" = ${userIds[EXPLOITANT]} and "action" = 'write' and "route" = '/super-admin'`
+		);
+		expect(rows<{ n: number }>(after)[0]?.n).toBe((rows<{ n: number }>(before)[0]?.n ?? 0) + 1);
+	});
+
+	it('gives them to an organisation created from the console, listening not offered', async () => {
+		const response = await postForm(
+			avec,
+			'/super-admin?/ouvrir',
+			{ name: 'Organisation neuve du direct', slug: NEUVE, timeZone: 'Europe/Zurich' },
+			cookies[EXPLOITANT]
+		);
+		expect(response.status).toBe(200);
+		const [created] = await maintenance(async (tx) =>
+			rows<{ live_language: string[]; live_listening: boolean }>(
+				await tx.execute(sql`select "live_language", "live_listening" from "organization"
+					where "slug" = ${NEUVE}`)
+			)
+		);
+		expect(created).toEqual({
+			live_language: ['fr', 'tr', 'it', 'en', 'sq', 'bs'],
+			live_listening: false
+		});
+		// Les organisations qui existaient gardent les leurs.
+		expect(await storedLiveLanguages()).toEqual(LANGUES_DE_L_ORGANISATION);
+	});
 });

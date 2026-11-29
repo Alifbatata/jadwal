@@ -53,6 +53,11 @@ export interface OrganisationContext extends SignedIn {
 	organizationPrayerModule: boolean;
 	/** Les langues du direct que l'organisation a choisies (ADR 0056 amendée). */
 	organizationLiveLanguages: string[];
+	/**
+	 * « Proposer l'écoute » (addendum de l'ADR 0057) : éteint, l'organisation n'a pas de direct, et
+	 * le poste « Diffuser » ne le lance pas.
+	 */
+	organizationLiveListening: boolean;
 	/** `superadmin` quand la personne n'est pas membre mais entre par ses pouvoirs. */
 	role: MembershipRole | 'superadmin';
 	/**
@@ -166,6 +171,7 @@ export interface Membership {
 	/** Lu de même, et pour la même raison : la navigation en dépend (ADR 0042). */
 	organizationPrayerModule: boolean;
 	organizationLiveLanguages: string[];
+	organizationLiveListening: boolean;
 	role: MembershipRole;
 	/** Responsable d'office, ou éditeur à qui l'autorisation a été donnée. */
 	canBroadcast: boolean;
@@ -203,9 +209,11 @@ export async function membershipsOf(person: SignedIn): Promise<Membership[]> {
 					accent_color: string;
 					prayer_module: boolean;
 					live_language: string[];
+					live_listening: boolean;
 				}>(
 					await tx.execute(
-						sql`select "slug", "name", "accent_color", "prayer_module", "live_language"
+						sql`select "slug", "name", "accent_color", "prayer_module", "live_language",
+								"live_listening"
 							from "organization" where "id" = ${organizationId}`
 					)
 				);
@@ -223,6 +231,7 @@ export async function membershipsOf(person: SignedIn): Promise<Membership[]> {
 							organizationAccent: organisation.accent_color,
 							organizationPrayerModule: organisation.prayer_module,
 							organizationLiveLanguages: organisation.live_language,
+							organizationLiveListening: organisation.live_listening,
 							role: membership.role,
 							// La personne responsable diffuse d'office (décision du 27 novembre 2026) :
 							// la case ne sert qu'aux éditeurs.
@@ -336,9 +345,11 @@ export async function currentOrganisation(person: SignedIn): Promise<Organisatio
 		accent_color: string;
 		prayer_module: boolean;
 		live_language: string[];
+		live_listening: boolean;
 	}>(
 		await superAdminDatabase().execute(
-			sql`select "slug", "name", "accent_color", "prayer_module", "live_language"
+			sql`select "slug", "name", "accent_color", "prayer_module", "live_language",
+					"live_listening"
 				from "organization" where "id" = ${active}`
 		)
 	);
@@ -351,6 +362,7 @@ export async function currentOrganisation(person: SignedIn): Promise<Organisatio
 		organizationAccent: visited.accent_color,
 		organizationPrayerModule: visited.prayer_module,
 		organizationLiveLanguages: visited.live_language,
+		organizationLiveListening: visited.live_listening,
 		role: 'superadmin',
 		// Il a tous les droits dans toutes les organisations, diffuser compris (décision du chef de
 		// projet du 27 novembre 2026, addendum de l'ADR 0056). Son entrée, passkey prouvée, suffit.

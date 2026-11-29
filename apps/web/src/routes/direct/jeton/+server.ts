@@ -10,7 +10,8 @@
 //   403  la demande vient d'un autre site ; ou la personne n'est membre d'aucune organisation,
 //        n'a pas accepté les conditions, ou n'a pas le droit de diffuser (un éditeur sans
 //        l'autorisation : ADR 0056 amendée) ;
-//   409  aucune des langues que l'organisation a choisies n'est servie par le relais ;
+//   409  l'organisation ne propose pas l'écoute (addendum de l'ADR 0057), ou aucune des langues
+//        qu'elle a choisies n'est servie par le relais ;
 //   401  personne n'est connecté.
 //
 // Le jeton porte les langues permises : celles de l'organisation que le relais sert. Le relais
@@ -37,6 +38,10 @@ export const POST: RequestHandler = async (event) => {
 	if (!person) error(401, 'Unauthorized');
 	const context = await currentOrganisation(person);
 	if (!context || !context.termsAccepted || !context.canBroadcast) error(403, 'Forbidden');
+	// Un direct que personne ne peut trouver dépenserait des minutes pour rien ; et l'auditeur se
+	// branche au relais sans jeton, donc un direct lancé quand même serait écouté par qui devine
+	// l'adresse.
+	if (!context.organizationLiveListening) error(409, 'Conflict');
 	const languages = broadcastLanguages(context.organizationLiveLanguages, live.languages);
 	if (languages.length === 0) error(409, 'Conflict');
 

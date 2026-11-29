@@ -22,6 +22,11 @@ interface LiveTexts {
 		 */
 		readonly unavailable: string;
 	};
+	/**
+	 * L'organisation ne propose pas l'écoute (addendum de l'ADR 0057) : personne ne pourrait entendre
+	 * ce direct, et l'écran n'offre pas de bouton.
+	 */
+	readonly notOffered: string;
 	readonly start: string;
 	readonly stop: string;
 	/** Sans JavaScript, l'écran ne peut rien : il le dit. */
@@ -86,6 +91,8 @@ export const liveTexts: Translations<LiveTexts> = {
 			unavailable:
 				'Aucune des langues choisies pour le direct n’est disponible ici. La personne responsable les choisit dans les réglages.'
 		},
+		notOffered:
+			'L’écoute n’est pas proposée sur la page publique de votre organisation : personne ne pourrait entendre ce direct. La personne responsable l’allume dans les réglages, section « Le direct ».',
 		start: 'Commencer le direct',
 		stop: 'Arrêter le direct',
 		noScript: 'Cet écran a besoin de JavaScript pour capter le micro.',
@@ -152,6 +159,8 @@ export const liveTexts: Translations<LiveTexts> = {
 			unavailable:
 				'Keine der für die Übertragung gewählten Sprachen ist hier verfügbar. Die verantwortliche Person wählt sie in den Einstellungen.'
 		},
+		notOffered:
+			'Das Zuhören wird auf der öffentlichen Seite Ihrer Organisation nicht angeboten: Niemand könnte diese Übertragung hören. Die verantwortliche Person schaltet es in den Einstellungen ein, im Abschnitt «Die Übertragung».',
 		start: 'Übertragung starten',
 		stop: 'Übertragung beenden',
 		noScript: 'Diese Seite braucht JavaScript, um das Mikrofon aufzunehmen.',
@@ -221,6 +230,8 @@ export const liveTexts: Translations<LiveTexts> = {
 			unavailable:
 				'Nessuna delle lingue scelte per la diretta è disponibile qui. La persona responsabile le sceglie nelle impostazioni.'
 		},
+		notOffered:
+			'L’ascolto non è proposto sulla pagina pubblica della tua organizzazione: nessuno potrebbe sentire questa diretta. La persona responsabile lo attiva nelle impostazioni, nella sezione «La diretta».',
 		start: 'Inizia la diretta',
 		stop: 'Ferma la diretta',
 		noScript: 'Questa pagina ha bisogno di JavaScript per captare il microfono.',
@@ -288,6 +299,8 @@ export const liveTexts: Translations<LiveTexts> = {
 			unavailable:
 				'None of the languages chosen for the broadcast is available here. The person in charge chooses them in the settings.'
 		},
+		notOffered:
+			'Listening is not offered on your organisation’s public page: nobody could hear this broadcast. The person in charge turns it on in the settings, in the “The broadcast” section.',
 		start: 'Start the broadcast',
 		stop: 'Stop the broadcast',
 		noScript: 'This screen needs JavaScript to capture the microphone.',
@@ -353,6 +366,8 @@ export const liveTexts: Translations<LiveTexts> = {
 			unavailable:
 				'لا تتوفر هنا أي لغة من اللغات المختارة للبث. يختارها الشخص المسؤول في الإعدادات.'
 		},
+		notOffered:
+			'الاستماع غير متاح في الصفحة العامة لمنظمتك: لن يستطيع أحد سماع هذا البث. يُتيحه الشخص المسؤول في الإعدادات، في قسم «البث المباشر».',
 		start: 'بدء البث',
 		stop: 'إيقاف البث',
 		noScript: 'تحتاج هذه الصفحة إلى JavaScript لالتقاط صوت الميكروفون.',

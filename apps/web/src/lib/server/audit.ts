@@ -32,6 +32,8 @@ export type AuditAction =
 	| 'organization.prayer_module'
 	/** Les langues du direct de l'organisation (ADR 0056 amendée). */
 	| 'organization.live_languages'
+	/** « Proposer l'écoute », allumé ou éteint (addendum de l'ADR 0057). */
+	| 'organization.live_listening'
 	| 'course.create'
 	| 'course.update'
 	| 'course.delete'

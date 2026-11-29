@@ -13,6 +13,10 @@
 //
 // Les actions rendent le nom d'une erreur, jamais sa phrase : la page l'écrit dans la langue de
 // l'espace (`i18n/super-admin.ts`, étape 18).
+//
+// Depuis l'étape 25 (chantier E, addendum de l'ADR 0056), quand le direct est réglé sur l'instance,
+// la console fixe aussi les langues du direct qu'une organisation neuve reçoit : la ligne unique de
+// `instance_setting`, que la base fait signer du super-admin (migrations 0088 et 0089).
 
 import { fail, redirect } from '@sveltejs/kit';
 import { newId, setOrgContext, sql, withOrg } from '@jadwal/db';
@@ -25,8 +29,14 @@ import {
 import { auth, captureMagicLink } from '#lib/server/auth.js';
 import { chooseOrganisation, recordAdminAccess } from '#lib/server/context.js';
 import { superAdminDatabase } from '#lib/server/database.js';
-import { mustBeSuperAdmin } from '#lib/server/guard.js';
+import { mustBeSuperAdmin, mustHaveLive } from '#lib/server/guard.js';
 import { createInvitation, INVITATION_DAYS } from '#lib/server/invitations.js';
+import {
+	broadcastLanguages,
+	keptLiveLanguages,
+	liveSettings,
+	sameLanguages
+} from '#lib/server/live.js';
 import { createMailer } from '#lib/server/mail/index.js';
 import { invitationEmail } from '#lib/server/mail/messages.js';
 import { hasNoLetter, isPublicAddress, proposePublicAddress } from './public-address.js';
@@ -83,6 +93,15 @@ function emailLanguage(form: FormData, screen: Langue | undefined): Langue {
 	return isLangue(chosen) ? chosen : (screen ?? 'fr');
 }
 
+/** Les langues du direct qu'une organisation neuve reçoit, lues dans la ligne de l'instance. */
+async function instanceLiveLanguages(): Promise<string[]> {
+	const [ligne] = rows<{ live_language: string[] }>(
+		await superAdminDatabase().execute(sql`select "live_language" from "instance_setting"`)
+	);
+	if (!ligne) throw new Error('instance_setting : la ligne de l’instance manque');
+	return ligne.live_language;
+}
+
 /**
  * Le début de l'adresse d'une page publique, tel que l'écran l'écrit : l'hôte de l'origine publique
  * du service (`ORIGIN`, que l'adaptateur donne à `event.url`), sans le protocole, puis `/m/`.
@@ -93,6 +112,7 @@ function publicPrefix(url: URL): string {
 
 export const load: PageServerLoad = async (event) => {
 	mustBeSuperAdmin(event);
+	const live = liveSettings();
 	// « Créer l'organisation », sur une demande, est un lien vers cette page : la demande remplit le
 	// formulaire de création. Une demande qui n'attend plus le dit, et le formulaire reste vide.
 	const asked = event.url.searchParams.get('demande');
@@ -118,7 +138,15 @@ export const load: PageServerLoad = async (event) => {
 		timeZones: timeZoneChoices(),
 		defaultTimeZone: DEFAULT_TIME_ZONE,
 		publicPrefix: publicPrefix(event.url),
-		invitationDays: INVITATION_DAYS
+		invitationDays: INVITATION_DAYS,
+		// Les langues par défaut du direct, quand il est réglé ici : celles que le relais sert, et
+		// parmi elles, celles de l'instance. Sans direct, la section n'existe pas.
+		direct: live
+			? {
+					offertes: live.languages,
+					choisies: broadcastLanguages(await instanceLiveLanguages(), live.languages)
+				}
+			: null
 	};
 };
 
@@ -199,9 +227,13 @@ export const actions: Actions = {
 					}
 				}
 				await setOrgContext(tx, { organizationId, userId: person.userId });
+				// Les langues du direct sont celles de l'instance au moment de la création, lues dans la
+				// même transaction ; l'écoute, elle, reste à proposer (addendum de l'ADR 0056).
 				await tx.execute(sql`
-					insert into "organization" ("id", "slug", "name", "time_zone", "default_language", "enabled_language")
-					values (${organizationId}, ${slug}, ${name}, ${timeZone}, 'fr', array['fr'])
+					insert into "organization" ("id", "slug", "name", "time_zone", "default_language",
+						"enabled_language", "live_language")
+					values (${organizationId}, ${slug}, ${name}, ${timeZone}, 'fr', array['fr'],
+						(select "live_language" from "instance_setting"))
 				`);
 				if (managerEmail === '') return;
 				await createInvitation(tx, {
@@ -319,6 +351,41 @@ export const actions: Actions = {
 		);
 		if (touched.length === 0) return fail(404, { error: 'unknownOrganisation' as const });
 		return { statusSaved: touched[0]?.name ?? '' };
+	},
+
+	/**
+	 * Les langues du direct d'une organisation neuve (addendum de l'ADR 0056). Au moins une, parmi
+	 * celles que le relais sert : l'écran ne propose qu'elles. Celles du défaut que le relais ne sert
+	 * pas restent (`keptLiveLanguages`, comme dans les Réglages). Les organisations qui existent
+	 * gardent les leurs. L'écriture se fait sans organisation en contexte, la personne du super-admin
+	 * posée : la base exige les deux, et l'heure de la transaction (migration 0088). Le crochet inscrit
+	 * la requête au registre, comme toutes les siennes. Un choix inchangé n'écrit rien.
+	 */
+	languesDirect: async (event) => {
+		const live = mustHaveLive();
+		const person = mustBeSuperAdmin(event);
+		const form = await event.request.formData();
+		const cochees = form.getAll('liveLanguages').map(String);
+		if (cochees.length === 0) return fail(400, { error: 'noLiveLanguage' as const });
+		if (cochees.some((langue) => !live.languages.includes(langue))) {
+			return fail(400, { error: 'unknownLiveLanguage' as const });
+		}
+		await superAdminDatabase().transaction(async (tx) => {
+			await tx.execute(sql`select set_config('jadwal.org_id', '', true)`);
+			await tx.execute(sql`select set_config('jadwal.user_id', ${person.userId}, true)`);
+			const [ligne] = rows<{ live_language: string[] }>(
+				await tx.execute(sql`select "live_language" from "instance_setting" for update`)
+			);
+			if (!ligne) throw new Error('instance_setting : la ligne de l’instance manque');
+			const apres = keptLiveLanguages(cochees, ligne.live_language, live.languages);
+			if (sameLanguages(ligne.live_language, apres)) return;
+			await tx.execute(sql`
+				update "instance_setting"
+				set "live_language" = ${`{${apres.join(',')}}`}::text[], "updated_at" = now(),
+					"updated_by" = ${person.userId}
+			`);
+		});
+		return { liveDefaultsSaved: true };
 	},
 
 	/** Entrer dans l'espace d'une organisation. Le contexte est posé sur la session, jamais sur l'URL. */

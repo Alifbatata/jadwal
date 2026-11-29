@@ -11,7 +11,8 @@
 // les mêmes deux requêtes, et ce qu'elle décide est dans `#lib/public/aujourdhui.ts`.
 //
 // Depuis l'étape 25, une sixième, « Direct » : l'écoute du prêche traduit (ADR 0057). Elle
-// n'existe que si le direct est allumé sur l'instance et qu'il reste une langue à offrir ; la page
+// n'existe que si le direct est allumé sur l'instance, que l'organisation propose l'écoute et qu'il
+// reste une langue à offrir ; la page
 // n'y donne que l'adresse du relais et les langues, et le module `/m/ecoute.js` fait le reste.
 
 import {
@@ -96,11 +97,12 @@ export const load: PageServerLoad = async (event) => {
 	const { organisation, langue } = await publicContext(event);
 	const infos = infosDe(organisation);
 	const avecInfos = aDesInfos(infos);
-	// Les langues de l'écoute : celles que l'organisation a choisies et que le relais sert, dans
-	// l'ordre du relais, comme pour le poste « Diffuser ». Aucune : pas d'onglet.
+	// Les langues de l'écoute : celles que l'organisation offre et que le relais sert, dans l'ordre
+	// du relais, comme pour le poste « Diffuser ». Aucune : pas d'onglet. Une organisation qui ne
+	// propose pas l'écoute n'en offre aucune : la base le calcule (`offered_live_language`).
 	const live = liveSettings();
 	const languesDuDirect = live
-		? broadcastLanguages(organisation.live_language, live.languages)
+		? broadcastLanguages(organisation.offered_live_language, live.languages)
 		: [];
 	const avecDirect = languesDuDirect.length > 0;
 	const vue = vueDemandee(

@@ -18,6 +18,11 @@ export const load: PageServerLoad = async (event) => {
 		/** La porte du poste sur le relais. Le jeton n'est pas ici : il se demande en appuyant. */
 		relay: `${live.url}/broadcast`,
 		/**
+		 * « Proposer l'écoute » (addendum de l'ADR 0057). Éteint, personne ne pourrait entendre ce
+		 * direct : l'écran le dit, sans bouton, et le jeton est refusé.
+		 */
+		listening: context.organizationLiveListening,
+		/**
 		 * Les langues que l'organisation a choisies et que ce relais sert, dans l'ordre du relais. Vide :
 		 * l'écran le dit, et n'offre pas de bouton (ADR 0056 amendée).
 		 */

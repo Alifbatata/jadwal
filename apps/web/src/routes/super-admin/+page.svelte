@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { languageLabel } from '#lib/format.js';
 	import { LANGUES, NOM_DE_LANGUE, numericDate } from '#lib/i18n.js';
 	import { commonTexts } from '#lib/i18n/common.js';
 	import { superAdminTexts } from '#lib/i18n/super-admin.js';
@@ -473,6 +474,36 @@
 	</form>
 </section>
 
+<!-- Les langues du direct d'une organisation neuve (docs/maquettes/le-direct.md), quand le direct
+     est réglé sur cette instance : celles que le relais sert, cochées si elles sont dans le défaut. -->
+{#if data.direct}
+	<section aria-labelledby="direct-titre">
+		<h2 id="direct-titre">{text.liveDefaults.title}</h2>
+		<p>{text.liveDefaults.intro}</p>
+		{#if form && 'liveDefaultsSaved' in form}
+			<p class="succes" role="status">{text.liveDefaults.saved}</p>
+		{/if}
+		<form method="post" action="?/languesDirect">
+			<fieldset>
+				<legend>{text.liveDefaults.legend}</legend>
+				<p class="aide">{text.liveDefaults.help}</p>
+				{#each data.direct.offertes as langue (langue)}
+					<label class="case">
+						<input
+							type="checkbox"
+							name="liveLanguages"
+							value={langue}
+							checked={data.direct.choisies.includes(langue)}
+						/>
+						{languageLabel(langue, data.language)}
+					</label>
+				{/each}
+			</fieldset>
+			<button type="submit">{text.liveDefaults.save}</button>
+		</form>
+	</section>
+{/if}
+
 <section aria-labelledby="lien-titre">
 	<h2 id="lien-titre">{text.rescue.title}</h2>
 	<p>{text.rescue.when}</p>
@@ -557,6 +588,15 @@
 	legend {
 		font-weight: 600;
 		padding: 0 0.25rem;
+	}
+	/* Une case par langue du direct, comme dans les Réglages : la cible fait 44 pixels de haut. */
+	.case {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-height: 44px;
+		margin-block-start: 0;
+		font-weight: 400;
 	}
 	.demande dl {
 		display: grid;

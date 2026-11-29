@@ -92,10 +92,12 @@ export interface OrganisationPublique {
 	access_note: string | null;
 	announcement: string | null;
 	/**
-	 * Les langues vers lesquelles l'organisation fait traduire son direct (ADR 0056 amendée) : la
-	 * vue d'écoute n'offre que celles-là, croisées avec celles du relais (ADR 0057).
+	 * Les langues du direct que le public peut écouter : celles que l'organisation a choisies quand
+	 * elle propose l'écoute, aucune sinon (addendum de l'ADR 0057). La base les calcule ; le rôle
+	 * public ne lit ni les langues choisies ni le réglage (migration 0089). La vue d'écoute n'offre
+	 * que celles-là, croisées avec celles du relais.
 	 */
-	live_language: string[];
+	offered_live_language: string[];
 	/** Sert au plan de site : la date de ce qu'il décrit, jamais l'heure de la requête (ADR 0029). */
 	updated_at: string;
 }
@@ -117,7 +119,7 @@ export async function findOrganisation(slug: string): Promise<OrganisationPubliq
 		await publicDatabase().execute(sql`
 			select "id", "slug", "name", "time_zone", "accent_color", "default_language",
 				"enabled_language", "prayer_module", "address", "contact_phone", "contact_email",
-				"website", "access_note", "announcement", "live_language",
+				"website", "access_note", "announcement", "offered_live_language",
 				"updated_at"::text as updated_at
 			from "organization" where "slug" = ${slug}
 		`)
