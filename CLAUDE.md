@@ -97,7 +97,7 @@ absent du dépôt public :
   dépendance, `ws`. Éteint sans `JADWAL_LIVE_TRANSLATOR` ; le seul traducteur est simulé. Il code
   le son servi aux téléphones en IMA ADPCM (`src/adpcm.ts`).
 - `packages/core/` : bibliothèque TypeScript pure (récurrence, exceptions, prières, ICS).
-- `packages/db/` : Drizzle + PostgreSQL, RLS (vide jusqu'à l'étape 2).
+- `packages/db/` : Drizzle + PostgreSQL, migrations, rôles et RLS.
 - `packages/widget/` : custom element `<jadwal-widget>` en TypeScript pur, sans dépendance à
   l'exécution, un seul fichier JS, licence MIT (ADR 0005 révisé à l'étape 6).
 - `docs/` : `CADRAGE.md`, `adr/`, `maquettes.md`.

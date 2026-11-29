@@ -1,7 +1,7 @@
 # Contribuer à jadwal
 
-Merci de votre intérêt. Le projet est en développement et n'est pas encore utilisable ; les
-contributions les plus utiles à ce stade sont les retours sur `docs/CADRAGE.md` et les ADR.
+Merci de votre intérêt. Le projet est en développement actif ; les contributions les plus utiles
+sont les retours sur `docs/CADRAGE.md`, les ADR et les rapports de bogue.
 
 ## Conventions
 
