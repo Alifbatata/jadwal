@@ -15,24 +15,31 @@ import {
 } from '#lib/server/api.js';
 import { manifesteDe } from '#lib/server/application.js';
 import { langueParDefaut, languesProposees } from '#lib/server/pages.js';
-import { etagOf, findOrganisation, fingerprint } from '#lib/server/public.js';
+import {
+	etagOf,
+	findOrganisation,
+	fingerprint,
+	withPublicOrganisation
+} from '#lib/server/public.js';
 import { isLangue } from '#lib/i18n.js';
 
 export const GET: RequestHandler = async (event) => {
 	if (!(await allowRequest(event))) return tooManyRequests();
-	const organisation = await findOrganisation(event.params.slug);
-	// Une organisation suspendue et un identifiant inconnu rendent la même chose.
-	if (!organisation) return publicError(404, 'not_found');
+	return withPublicOrganisation(event.params.slug, async () => {
+		const organisation = await findOrganisation(event.params.slug);
+		// Une organisation suspendue et un identifiant inconnu rendent la même chose.
+		if (!organisation) return publicError(404, 'not_found');
 
-	const demandee = event.url.searchParams.get('lang') ?? '';
-	const langue =
-		isLangue(demandee) && languesProposees(organisation).includes(demandee)
-			? demandee
-			: langueParDefaut(organisation);
-	return publicResponse(event, JSON.stringify(manifesteDe(organisation, langue)), {
-		// Le nom et la couleur changent rarement, mais un changement doit se voir vite.
-		cacheControl: CACHE_REGLAGES,
-		etag: etagOf(await fingerprint(organisation.id), 'manifest', langue),
-		contentType: 'application/manifest+json; charset=utf-8'
+		const demandee = event.url.searchParams.get('lang') ?? '';
+		const langue =
+			isLangue(demandee) && languesProposees(organisation).includes(demandee)
+				? demandee
+				: langueParDefaut(organisation);
+		return publicResponse(event, JSON.stringify(manifesteDe(organisation, langue)), {
+			// Le nom et la couleur changent rarement, mais un changement doit se voir vite.
+			cacheControl: CACHE_REGLAGES,
+			etag: etagOf(await fingerprint(organisation.id), 'manifest', langue),
+			contentType: 'application/manifest+json; charset=utf-8'
+		});
 	});
 };

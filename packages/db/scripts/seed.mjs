@@ -430,6 +430,14 @@ export async function seed(overrides = {}, env = process.env) {
 					"isha_adjustment" = excluded."isha_adjustment",
 					"updated_at" = now()
 			`;
+			// L'organisation de démonstration paraît dans l'annuaire (ADR 0060) : sans elle, la page
+			// `/annuaire` d'une instance de développement serait vide.
+			await tx`
+				insert into "organization_directory" ("organization_id", "listed", "locality")
+				values (${ID.organization}, true, 'Bienne')
+				on conflict ("organization_id") do update set
+					"listed" = excluded."listed", "locality" = excluded."locality", "updated_at" = now()
+			`;
 		});
 		const jumua = COURSES.filter((course) => course.kind === 'jumua').length;
 		return {

@@ -9,7 +9,12 @@
 
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withOrg, type Database, type DatabaseHandle } from '../src/index.js';
+import {
+	withOrg,
+	withPublicOrganization,
+	type Database,
+	type DatabaseHandle
+} from '../src/index.js';
 import {
 	allRows,
 	asAdmin,
@@ -91,9 +96,11 @@ afterAll(async () => {
 describe('les informations d’une organisation', () => {
 	it('are all empty for an organisation that has said nothing', async () => {
 		const ligne = firstRow<Record<Colonne, string | null>>(
-			await visiteur.execute(
-				sql`select "address", "contact_phone", "contact_email", "website", "access_note",
-					"announcement" from "organization" where "id" = ${organisation.id}`
+			await withPublicOrganization(visiteur, organisation.slug, (tx) =>
+				tx.execute(
+					sql`select "address", "contact_phone", "contact_email", "website", "access_note",
+						"announcement" from "organization" where "id" = ${organisation.id}`
+				)
 			)
 		);
 		expect(ligne).toEqual({
@@ -109,9 +116,11 @@ describe('les informations d’une organisation', () => {
 	it.each(COLONNES)('lets the manager write %s, and any visitor read it', async (colonne) => {
 		expect(await ecrire(colonne, VALABLE[colonne])).toBe(1);
 		const lue = firstRow<{ valeur: string | null }>(
-			await visiteur.execute(
-				sql`select ${sql.identifier(colonne)} as "valeur" from "organization"
-					where "id" = ${organisation.id}`
+			await withPublicOrganization(visiteur, organisation.slug, (tx) =>
+				tx.execute(
+					sql`select ${sql.identifier(colonne)} as "valeur" from "organization"
+						where "id" = ${organisation.id}`
+				)
 			)
 		);
 		expect(lue?.valeur).toBe(VALABLE[colonne]);

@@ -631,6 +631,20 @@
       "when": 1795908168691,
       "tag": "0089_live_listening_rights",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795958460620,
+      "tag": "0090_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795958470346,
+      "tag": "0091_directory_rights",
+      "breakpoints": true
     }
   ]
 }

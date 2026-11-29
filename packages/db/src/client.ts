@@ -86,6 +86,36 @@ export async function withUser<T>(
 }
 
 /**
+ * La forme d'un identifiant d'URL, celle de `organization_slug_ck`, et une longueur au-delà de
+ * laquelle une adresse ne mérite pas d'être posée : la base n'en limite pas la longueur.
+ */
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const SLUG_MAX = 200;
+
+/**
+ * Ouvre une transaction **en lecture seule** pour le côté public, en nommant l'organisation qu'il
+ * lit par son identifiant d'URL (ADR 0060). Le rôle public ne voit que l'organisation ainsi nommée,
+ * si elle est active, et ce qui en dépend ; sans elle, rien. Un identifiant qui n'a pas la forme
+ * d'un identifiant d'URL n'est pas posé : la transaction ne voit alors aucune organisation, comme
+ * pour un identifiant inconnu. Comme le contexte d'organisation, le réglage disparaît avec la
+ * transaction.
+ */
+export async function withPublicOrganization<T>(
+	db: Database,
+	slug: string,
+	callback: (tx: Transaction) => Promise<T>
+): Promise<T> {
+	const named = slug.length <= SLUG_MAX && SLUG.test(slug) ? slug : '';
+	return db.transaction(
+		async (tx) => {
+			await tx.execute(sql`select set_config('jadwal.public_slug', ${named}, true)`);
+			return callback(tx);
+		},
+		{ accessMode: 'read only' }
+	);
+}
+
+/**
  * Ouvre une transaction, y pose le contexte d'organisation, exécute `callback`, et rend la main.
  * Le contexte est local à la transaction : il disparaît au `COMMIT` comme au `ROLLBACK`, et ne peut
  * pas fuir vers la requête suivante de la même connexion.

@@ -436,6 +436,7 @@ describe('catalogue : intégrité du schéma', () => {
 			'is_org_admin',
 			'maintenance',
 			'may_sign_in',
+			'public_directory',
 			'purge_access_requests',
 			'purge_admin_access_log',
 			'purge_audit_log',
@@ -463,6 +464,8 @@ describe('catalogue : intégrité du schéma', () => {
 		//   sert à des contraintes de vérification que toutes les écritures traversent.
 		//   `request_access` : la seule écriture des demandes d'accès, en `SECURITY DEFINER`
 		//   (ADR 0049) ; le rôle public n'a aucun droit sur leur table.
+		//   `public_directory` : la seule liste d'organisations qu'il lit, l'annuaire, en
+		//   `SECURITY DEFINER` (ADR 0060) ; il n'a aucun droit sur la table du réglage.
 		const executables = allRows<{ name: string }>(
 			await db.execute(sql`
 				select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -471,7 +474,12 @@ describe('catalogue : intégrité du schéma', () => {
 				order by 1
 			`)
 		).map((row) => row.name);
-		expect(executables).toEqual(['count_view', 'has_no_duplicate', 'request_access']);
+		expect(executables).toEqual([
+			'count_view',
+			'has_no_duplicate',
+			'public_directory',
+			'request_access'
+		]);
 
 		// Et une fonction `SECURITY DEFINER` sans `search_path` figé serait détournable par un
 		// schéma temporaire de l'appelant : on exige la clause sur chacune.

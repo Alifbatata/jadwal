@@ -20,7 +20,7 @@ import {
 	publicContext,
 	referencement
 } from '#lib/server/pages.js';
-import { readPublicCourses } from '#lib/server/public.js';
+import { readPublicCourses, withPublicOrganisation } from '#lib/server/public.js';
 import { lienAgenda, lienFlux, lienFluxCours } from '#lib/public/liens.js';
 
 /** `https://…` et `webcal://…` désignent le même fichier ; seul le second ouvre l'application. */
@@ -29,52 +29,53 @@ function deuxFormes(chemin: string, origine: string): { https: string; webcal: s
 	return { https, webcal: https.replace(/^https?:/, 'webcal:') };
 }
 
-export const load: PageServerLoad = async (event) => {
-	const { organisation, langue } = await publicContext(event);
-	// La langue ne figure dans l'adresse du flux que si elle n'est pas celle de l'organisation :
-	// une adresse qu'on copie à la main gagne à rester courte.
-	const demandee = langue === organisation.default_language ? undefined : langue;
-	const organisationFlux = deuxFormes(lienFlux(organisation.slug, demandee), event.url.origin);
-	const cours = await readPublicCourses(organisation.id, langue);
-	const { appareil, tousLesChoix } = appareilDuVisiteur(event);
+export const load: PageServerLoad = (event) =>
+	withPublicOrganisation(event.params.slug, async () => {
+		const { organisation, langue } = await publicContext(event);
+		// La langue ne figure dans l'adresse du flux que si elle n'est pas celle de l'organisation :
+		// une adresse qu'on copie à la main gagne à rester courte.
+		const demandee = langue === organisation.default_language ? undefined : langue;
+		const organisationFlux = deuxFormes(lienFlux(organisation.slug, demandee), event.url.origin);
+		const cours = await readPublicCourses(organisation.id, langue);
+		const { appareil, tousLesChoix } = appareilDuVisiteur(event);
 
-	const moteur = referencement(event, organisation, langue, (autre) =>
-		lienAgenda({
-			slug: organisation.slug,
-			langue: autre,
-			langueParDefaut: organisation.default_language
-		})
-	);
+		const moteur = referencement(event, organisation, langue, (autre) =>
+			lienAgenda({
+				slug: organisation.slug,
+				langue: autre,
+				langueParDefaut: organisation.default_language
+			})
+		);
 
-	event.setHeaders({ 'cache-control': CACHE_REGLAGES });
-	// La langue du document, que le hook écrit sur `<html>` (voir la page du programme).
-	event.locals.langue = langue;
-	return {
-		canonical: moteur.canonical,
-		alternates: moteur.alternates,
-		organisation: {
-			slug: organisation.slug,
-			name: organisation.name,
-			accentColor: organisation.accent_color,
-			defaultLanguage: organisation.default_language
-		},
-		langue,
-		langues: languesProposees(organisation),
-		// L'onglet des prières de la navigation principale, si le module est allumé (étape 24).
-		avecPrieres: organisation.prayer_module,
-		// L'onglet des infos de la navigation principale, si l'organisation en a saisi (étape 24).
-		avecInfos: aDesInfos(infosDe(organisation)),
-		appareil,
-		tousLesChoix,
-		https: organisationFlux.https,
-		// `webcal:` est ce qui ouvre directement l'application de calendrier sur un téléphone. Les
-		// deux adresses désignent le même fichier, au même chemin.
-		webcal: organisationFlux.webcal,
-		cours: cours.map((course) => ({
-			id: course.id,
-			title: course.title ?? '',
-			webcal: deuxFormes(lienFluxCours(organisation.slug, course.id, demandee), event.url.origin)
-				.webcal
-		}))
-	};
-};
+		event.setHeaders({ 'cache-control': CACHE_REGLAGES });
+		// La langue du document, que le hook écrit sur `<html>` (voir la page du programme).
+		event.locals.langue = langue;
+		return {
+			canonical: moteur.canonical,
+			alternates: moteur.alternates,
+			organisation: {
+				slug: organisation.slug,
+				name: organisation.name,
+				accentColor: organisation.accent_color,
+				defaultLanguage: organisation.default_language
+			},
+			langue,
+			langues: languesProposees(organisation),
+			// L'onglet des prières de la navigation principale, si le module est allumé (étape 24).
+			avecPrieres: organisation.prayer_module,
+			// L'onglet des infos de la navigation principale, si l'organisation en a saisi (étape 24).
+			avecInfos: aDesInfos(infosDe(organisation)),
+			appareil,
+			tousLesChoix,
+			https: organisationFlux.https,
+			// `webcal:` est ce qui ouvre directement l'application de calendrier sur un téléphone. Les
+			// deux adresses désignent le même fichier, au même chemin.
+			webcal: organisationFlux.webcal,
+			cours: cours.map((course) => ({
+				id: course.id,
+				title: course.title ?? '',
+				webcal: deuxFormes(lienFluxCours(organisation.slug, course.id, demandee), event.url.origin)
+					.webcal
+			}))
+		};
+	});

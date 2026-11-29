@@ -2,12 +2,13 @@
 //
 // C'est ici que « un brouillon est invisible » devient une propriété de la base plutôt qu'une
 // clause d'un `select` qu'on pourrait oublier en écrivant une route. Le rôle ne pose aucun contexte
-// d'organisation — une page publique est désignée par son identifiant d'URL — donc tout repose sur
-// deux conditions : l'organisation est active, et le cours est publié.
+// d'organisation : une page publique est désignée par son identifiant d'URL, et depuis l'étape 26
+// la transaction le nomme (`withPublicOrganization`, ADR 0060). Tout repose alors sur trois
+// conditions : l'organisation est nommée, elle est active, et le cours est publié.
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newId, type Database, type DatabaseHandle } from '../src/index.js';
+import { newId, withPublicOrganization, type Database, type DatabaseHandle } from '../src/index.js';
 import {
 	allRows,
 	countIn,
@@ -43,8 +44,11 @@ async function ajouterCours(organisation: Organisation, status: string): Promise
 	return id;
 }
 
-async function vuDuPublic(table: string, id: string): Promise<number> {
-	return countIn(visiteur, table, sql.raw(`where "id" = '${id}'`));
+/** Ce que le public voit d'une ligne, l'organisation nommée comme le fait une page publique. */
+async function vuDuPublic(table: string, id: string, slug = ouverte.slug): Promise<number> {
+	return withPublicOrganization(visiteur, slug, (tx) =>
+		countIn(tx, table, sql.raw(`where "id" = '${id}'`))
+	);
 }
 
 beforeAll(async () => {
@@ -67,17 +71,29 @@ afterAll(async () => {
 });
 
 describe('ce que le visiteur voit', () => {
-	it('reads an active organisation without posing any context at all', async () => {
+	it('reads an active organisation once the transaction names it, and that one only', async () => {
+		const slugs = await withPublicOrganization(visiteur, ouverte.slug, async (tx) =>
+			allRows<{ slug: string }>(await tx.execute(sql`select "slug" from "organization"`)).map(
+				(row) => row.slug
+			)
+		);
+		expect(slugs).toEqual([ouverte.slug]);
+	});
+
+	it('reads no organisation at all without naming one (ADR 0060)', async () => {
+		// Jusqu'à l'étape 26, le rôle public lisait toutes les organisations actives sans rien
+		// poser : la liste entière sortait d'un `select` sans `where`.
 		const slugs = allRows<{ slug: string }>(
 			await visiteur.execute(sql`select "slug" from "organization"`)
 		).map((row) => row.slug);
-		expect(slugs).toContain(ouverte.slug);
+		expect(slugs).toEqual([]);
 	});
 
 	it('reads a published course, its rooms, its translations and its exceptions', async () => {
 		expect(await vuDuPublic('course', coursPublie)).toBe(1);
 		for (const table of ['room', 'course_translation', 'session_exception', 'pause']) {
-			expect(await countIn(visiteur, table), table).toBeGreaterThan(0);
+			const vues = await withPublicOrganization(visiteur, ouverte.slug, (tx) => countIn(tx, table));
+			expect(vues, table).toBeGreaterThan(0);
 		}
 	});
 });
@@ -90,18 +106,13 @@ describe('ce que le visiteur ne voit pas', () => {
 
 	it('never sees a suspended organisation, nor anything that belongs to it', async () => {
 		// La condition tient en un seul endroit : la politique d'`organization`. Toutes les autres
-		// passent par elle, donc suspendre retire l'organisation du public partout à la fois.
-		expect(await vuDuPublic('organization', suspendue.id)).toBe(0);
-		const salles = await countIn(
-			visiteur,
-			'room',
-			sql.raw(`where "organization_id" = '${suspendue.id}'`)
-		);
-		const cours = await countIn(
-			visiteur,
-			'course',
-			sql.raw(`where "organization_id" = '${suspendue.id}'`)
-		);
+		// passent par elle, donc suspendre retire l'organisation du public partout à la fois, même
+		// nommée par son adresse.
+		expect(await vuDuPublic('organization', suspendue.id, suspendue.slug)).toBe(0);
+		const [salles, cours] = await withPublicOrganization(visiteur, suspendue.slug, async (tx) => [
+			await countIn(tx, 'room', sql.raw(`where "organization_id" = '${suspendue.id}'`)),
+			await countIn(tx, 'course', sql.raw(`where "organization_id" = '${suspendue.id}'`))
+		]);
 		expect(salles).toBe(0);
 		expect(cours).toBe(0);
 	});

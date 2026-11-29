@@ -137,6 +137,12 @@ export async function seedOrganisation(owner: Database, slug: string): Promise<O
 			insert into "terms_acceptance" ("id", "organization_id", "user_id", "version")
 			values (${newId()}, ${id}, ${userId}, '2026-09-01')
 		`);
+		// Une réponse à l'annuaire, pour la même raison : non, avec une localité (ADR 0060).
+		// `directory.test.ts` en retire une pour éprouver l'organisation qui n'a jamais répondu.
+		await tx.execute(sql`
+			insert into "organization_directory" ("organization_id", "locality")
+			values (${id}, 'Exempleville')
+		`);
 	});
 	return { id, slug, userId };
 }
@@ -289,6 +295,8 @@ export const SQLSTATE = {
 	foreignKeyViolation: '23503',
 	uniqueViolation: '23505',
 	checkViolation: '23514',
+	/** Une colonne que la relation n'a pas : la vue de l'annuaire n'en montre que trois. */
+	undefinedColumn: '42703',
 	/** Levé par le déclencheur qui protège la dernière personne responsable d'une organisation. */
 	restrictViolation: '23001',
 	/**

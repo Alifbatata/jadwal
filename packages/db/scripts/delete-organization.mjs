@@ -107,7 +107,8 @@ export const EMPORTE = [
 	['page_view', 'ligne(s) du compteur de vues'],
 	['prayer_day', 'jour(s) de prière'],
 	['prayer_period', "période(s) d'horaires"],
-	['prayer_settings', 'réglage(s) des heures de prière']
+	['prayer_settings', 'réglage(s) des heures de prière'],
+	['organization_directory', "réponse(s) à l'annuaire"]
 ];
 
 /**

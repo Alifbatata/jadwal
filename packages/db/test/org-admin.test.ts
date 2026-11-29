@@ -1264,6 +1264,10 @@ describe('la fonction qui lit le rôle', () => {
 			'membership.membership_select',
 			'membership.membership_update',
 			'organization.organization_update',
+			// Paraître dans l'annuaire, et la localité (ADR 0060).
+			'organization_directory.organization_directory_delete',
+			'organization_directory.organization_directory_insert',
+			'organization_directory.organization_directory_update',
 			'prayer_day.prayer_day_delete',
 			'prayer_day.prayer_day_insert',
 			'prayer_day.prayer_day_update',

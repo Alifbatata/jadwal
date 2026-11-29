@@ -13,7 +13,13 @@
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newId, withOrg, type Database, type DatabaseHandle } from '../src/index.js';
+import {
+	newId,
+	withOrg,
+	withPublicOrganization,
+	type Database,
+	type DatabaseHandle
+} from '../src/index.js';
 import {
 	allRows,
 	asAdmin,
@@ -211,8 +217,8 @@ describe('ce que le public sait du direct', () => {
 	it('reads the offer, empty while listening is not offered, and the languages when it is', async () => {
 		const offer = async () =>
 			firstRow<{ offered_live_language: string[] }>(
-				await visiteur.execute(
-					sql`select "offered_live_language" from "organization" where "id" = ${a.id}`
+				await withPublicOrganization(visiteur, a.slug, (tx) =>
+					tx.execute(sql`select "offered_live_language" from "organization" where "id" = ${a.id}`)
 				)
 			)?.offered_live_language;
 		expect(await offer()).toEqual([]);
@@ -248,7 +254,9 @@ describe('ce que le public sait du direct', () => {
 		).map((row) => row.name);
 		expect(unreadable).toEqual(['live_language', 'live_listening']);
 		const slug = firstRow<{ slug: string }>(
-			await visiteur.execute(sql`select "slug" from "organization" where "id" = ${a.id}`)
+			await withPublicOrganization(visiteur, a.slug, (tx) =>
+				tx.execute(sql`select "slug" from "organization" where "id" = ${a.id}`)
+			)
 		)?.slug;
 		expect(slug).toBe(a.slug);
 	});

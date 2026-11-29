@@ -22,7 +22,7 @@ import {
 	type OrganisationPublique
 } from './public.js';
 import { appliquerVendredi, sessionsDuVendredi } from './vendredi.js';
-import { publicDatabase } from './public.js';
+import { publicReader } from './public.js';
 import { sql } from '@jadwal/db';
 import { decalageEnClair, nomPriere } from '#lib/public/affichage.js';
 
@@ -74,7 +74,7 @@ export async function buildAgenda(options: AgendaOptions): Promise<Agenda | unde
 
 	const pauses = await readPublicPauses(organisation.id);
 	const exceptions = (
-		(await publicDatabase().execute(sql`
+		(await publicReader().execute(sql`
 			select "id", "course_id", "date"::text, "kind", "to_date"::text, "to_start"::text
 			from "session_exception" where "organization_id" = ${organisation.id}
 		`)) as unknown as Parameters<typeof toException>[0][]

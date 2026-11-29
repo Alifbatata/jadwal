@@ -472,6 +472,131 @@ describe('la preuve de la migration 0089 (proposer l’écoute, et les réglages
 	});
 });
 
+describe('la preuve de la migration 0091 (l’annuaire)', () => {
+	const TAG = '0091_directory_rights';
+	const SLUG_NOMME = `"slug" = (select current_setting('jadwal.public_slug', true))`;
+	/** L'annuaire réécrit, de la même forme que celui du fichier sauf ce que `requete` change. */
+	const annuaire = (
+		requete: string,
+		fin = `PERFORM set_config('jadwal.maintenance', avant, true);`
+	) => [
+		`create or replace function "jadwal"."public_directory"()
+			returns table ("slug" text, "name" text, "locality" text)
+			language plpgsql security definer set search_path = public, pg_temp
+			as $fn$
+			declare avant text := coalesce(current_setting('jadwal.maintenance', true), '');
+			begin
+				perform set_config('jadwal.maintenance', 'on', true);
+				return query ${requete};
+				${fin}
+			end $fn$`
+	];
+	const LISTEES = `select o."slug", o."name", d."locality" from public."organization" o
+		join public."organization_directory" d on d."organization_id" = o."id"`;
+
+	it('passes on the state the migration leaves', async () => {
+		expect(await refusDeLaPreuve(TAG, [])).toBeNull();
+	});
+
+	it.each([
+		[
+			'the setting table without forced row security',
+			[`alter table "organization_directory" no force row level security`]
+		],
+		[
+			'organisations listed by default',
+			[`alter table "organization_directory" alter column "listed" set default true`]
+		],
+		[
+			'a listed organisation without a locality',
+			[`alter table "organization_directory" drop constraint "organization_directory_listed_ck"`]
+		],
+		[
+			'a locality without bounds',
+			[`alter table "organization_directory" drop constraint "organization_directory_locality_ck"`]
+		],
+		[
+			'the public role reading the setting',
+			[`grant select on "organization_directory" to jadwal_public`]
+		],
+		[
+			'the application role no longer able to answer',
+			[`revoke insert on "organization_directory" from jadwal_app`]
+		],
+		[
+			'an editor answering for the organisation',
+			[
+				`alter policy "organization_directory_update" on "organization_directory"
+					using ("organization_id" = (select jadwal.current_org_id()))
+					with check ("organization_id" = (select jadwal.current_org_id()))`
+			]
+		],
+		[
+			'the public role reading any active organisation, unnamed',
+			[`alter policy "organization_public_select" on "organization" using ("status" = 'active')`]
+		],
+		[
+			'a named organisation, or any other (or true)',
+			[
+				`alter policy "organization_public_select" on "organization"
+					using ("status" = 'active' and ${SLUG_NOMME} or true)`
+			]
+		],
+		[
+			'a second public policy that lists every organisation',
+			[
+				`create policy "organization_public_list" on "organization" as permissive for select
+					to jadwal_public using ("status" = 'active')`
+			]
+		],
+		['a directory that lists the absent', annuaire(`${LISTEES} where o."status" = 'active'`)],
+		['a directory that lists the suspended', annuaire(`${LISTEES} where d."listed"`)],
+		[
+			// La requête du fichier, mot pour mot : seule la remise du drapeau manque.
+			'a directory that leaves the flag up',
+			annuaire(`${LISTEES} WHERE o."status" = 'active' AND d."listed" ORDER BY o."slug"`, '')
+		],
+		[
+			'a directory that hands out one more column',
+			[
+				`drop function "jadwal"."public_directory"()`,
+				`create function "jadwal"."public_directory"()
+					returns table ("slug" text, "name" text, "locality" text, "contact_email" text)
+					language sql security definer set search_path = public, pg_temp
+					as $fn$ select null::text, null::text, null::text, null::text $fn$`,
+				`grant execute on function "jadwal"."public_directory"() to jadwal_public`
+			]
+		],
+		[
+			'a directory run with the rights of its caller',
+			[`alter function "jadwal"."public_directory"() security invoker`]
+		],
+		[
+			'a directory without a fixed search path',
+			[`alter function "jadwal"."public_directory"() reset search_path`]
+		],
+		[
+			'the application role calling the directory',
+			[`grant execute on function "jadwal"."public_directory"() to jadwal_app`]
+		],
+		[
+			'every role calling the directory',
+			[`grant execute on function "jadwal"."public_directory"() to public`]
+		],
+		[
+			'the public role no longer calling the directory',
+			[`revoke execute on function "jadwal"."public_directory"() from jadwal_public`]
+		]
+	])('refuses %s', async (_cas, etat) => {
+		expect(await refusDeLaPreuve(TAG, etat)).toEqual({
+			code: 'P0001',
+			message: expect.stringMatching(
+				/^(organization_directory|organization_public_select|organization|jadwal\.public_directory)( |\.)/
+			)
+		});
+	});
+});
+
 describe('la preuve de la migration 0076 (plus aucun plan)', () => {
 	const TAG = '0076_organization_plan_drop';
 

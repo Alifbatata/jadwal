@@ -89,14 +89,19 @@ async function texte(url: string, entetes?: Record<string, string>): Promise<str
 beforeAll(async () => {
 	ownerHandle = createDatabase({ role: 'owner', overrides: { database: testDatabase } });
 	organizationId = newId();
-	await maintenance((tx) =>
-		tx.execute(sql`
+	await maintenance(async (tx) => {
+		await tx.execute(sql`
 			insert into "organization" ("id", "slug", "name", "time_zone", "default_language",
 				"enabled_language", "prayer_module")
 			values (${organizationId}, ${SLUG}, 'Association du widget', ${FUSEAU}, 'fr',
 				array['fr','de','it','en','ar'], true)
-		`)
-	);
+		`);
+		// Dans l'annuaire : l'index des plans de site n'annonce que ses organisations (ADR 0060).
+		await tx.execute(sql`
+			insert into "organization_directory" ("organization_id", "listed", "locality")
+			values (${organizationId}, true, 'Exempleville')
+		`);
+	});
 	hebdoId = await poserCours({
 		status: 'published',
 		titre: 'Arabe du mardi',

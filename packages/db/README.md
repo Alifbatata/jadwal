@@ -19,27 +19,28 @@ script Node seul.
 
 ## Schéma
 
-| Table                | Ce qu'elle porte                                                                 |
-| -------------------- | -------------------------------------------------------------------------------- |
-| `organization`       | slug, nom, fuseau IANA canonique, couleur d'accent, langues, statut              |
-| `user`               | courriel unique sans égard à la casse, nom, statut super-admin, langue           |
-| `membership`         | qui est `org_admin` ou `editor` dans quelle organisation                         |
-| `room`               | salles de l'organisation et leur ordre d'affichage                               |
-| `course`             | public, langues, salle, intervenant, rythme et horaire en colonnes explicites    |
-| `course_translation` | titre et description par langue, la langue source étant obligatoire              |
-| `session_exception`  | séance annulée, ou déplacée vers une autre date et une autre heure               |
-| `pause`              | période sans séance, pour un cours ou pour toute l'organisation                  |
-| `prayer_day`         | les cinq heures d'un jour, importées ou calculées (remplie à l'étape 7)          |
-| `prayer_settings`    | méthode de calcul et ajustements par prière (étape 7)                            |
-| `audit_log`          | qui a fait quoi, avec l'état avant et après ; insertion seule (ADR 0015)         |
-| `admin_access_log`   | le registre interne des accès du super-admin, hors de portée des organisations   |
-| `invitation`         | une adresse invitée, son rôle, son statut et qui l'a acceptée (ADR 0017)         |
-| `terms_acceptance`   | qui a accepté quelle version des conditions, et quand ; insertion seule          |
-| `session`            | les sessions de Better Auth, plus la preuve de passkey et l'organisation choisie |
-| `account`            | exigée par Better Auth ; sa colonne de mot de passe reste vide                   |
-| `verification`       | les jetons de lien magique, stockés hachés                                       |
-| `rate_limit`         | les compteurs de débit, en base pour être partagés entre les instances           |
-| `passkey`            | les passkeys du super-admin (ADR 0025)                                           |
+| Table                    | Ce qu'elle porte                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `organization`           | slug, nom, fuseau IANA canonique, couleur d'accent, langues, statut              |
+| `user`                   | courriel unique sans égard à la casse, nom, statut super-admin, langue           |
+| `membership`             | qui est `org_admin` ou `editor` dans quelle organisation                         |
+| `room`                   | salles de l'organisation et leur ordre d'affichage                               |
+| `course`                 | public, langues, salle, intervenant, rythme et horaire en colonnes explicites    |
+| `course_translation`     | titre et description par langue, la langue source étant obligatoire              |
+| `session_exception`      | séance annulée, ou déplacée vers une autre date et une autre heure               |
+| `pause`                  | période sans séance, pour un cours ou pour toute l'organisation                  |
+| `prayer_day`             | les cinq heures d'un jour, importées ou calculées (remplie à l'étape 7)          |
+| `prayer_settings`        | méthode de calcul et ajustements par prière (étape 7)                            |
+| `audit_log`              | qui a fait quoi, avec l'état avant et après ; insertion seule (ADR 0015)         |
+| `admin_access_log`       | le registre interne des accès du super-admin, hors de portée des organisations   |
+| `invitation`             | une adresse invitée, son rôle, son statut et qui l'a acceptée (ADR 0017)         |
+| `terms_acceptance`       | qui a accepté quelle version des conditions, et quand ; insertion seule          |
+| `session`                | les sessions de Better Auth, plus la preuve de passkey et l'organisation choisie |
+| `account`                | exigée par Better Auth ; sa colonne de mot de passe reste vide                   |
+| `verification`           | les jetons de lien magique, stockés hachés                                       |
+| `rate_limit`             | les compteurs de débit, en base pour être partagés entre les instances           |
+| `passkey`                | les passkeys du super-admin (ADR 0025)                                           |
+| `organization_directory` | paraître dans l'annuaire, faux par défaut, et la localité (ADR 0060)             |
 
 Le rythme et l'horaire d'un cours reprennent colonne par colonne le modèle de `@jadwal/core` : pas
 de chaîne `RRULE` en base, elle n'est produite qu'à l'export agenda (ADR 0003). Des contraintes de

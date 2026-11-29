@@ -5,8 +5,15 @@
 // condition de visibilité : si un brouillon sortait d'ici, ce serait la base qui aurait tort, et
 // c'est exactement la propriété que l'on veut. Les routes, elles, n'ont rien à filtrer.
 //
+// Depuis l'étape 26 (ADR 0060), le rôle public ne voit une organisation que si sa transaction la
+// nomme par son identifiant d'URL. Une route publique lit donc dans `withPublicOrganisation`, avec
+// l'identifiant de son adresse, et toutes les lectures de ce fichier passent par la transaction que
+// celle-ci ouvre. Une lecture faite hors d'elle lève une erreur : sans elle, la base ne rendrait
+// rien, et une page vide passerait pour un programme vide.
+//
 // Aucun calcul de récurrence non plus : les occurrences viennent de `@jadwal/core`, comme partout.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import {
 	addDays,
@@ -20,9 +27,11 @@ import {
 	resolvedPrayerDaysQuery,
 	sql,
 	toPrayerTable,
+	withPublicOrganization,
 	type Database,
 	type DatabaseHandle,
-	type ResolvedPrayerRow
+	type ResolvedPrayerRow,
+	type Transaction
 } from '@jadwal/db';
 import type { Langue } from '#lib/i18n.js';
 import { fridayTitle } from './friday-title.js';
@@ -38,10 +47,38 @@ import {
 
 let publicHandle: DatabaseHandle | undefined;
 
-/** La connexion du côté public. Ouverte une fois pour le processus, comme les autres. */
+/**
+ * La connexion du côté public. Ouverte une fois pour le processus, comme les autres. Elle ne lit
+ * aucune organisation seule : elle sert au compteur de débit, aux fonctions du compteur de vues et
+ * des demandes d'accès, et à l'annuaire.
+ */
 export function publicDatabase(): Database {
 	publicHandle ??= createDatabase({ role: 'public' });
 	return publicHandle.db;
+}
+
+/** La transaction de la lecture publique en cours, s'il y en a une. */
+const lectureEnCours = new AsyncLocalStorage<Transaction>();
+
+/**
+ * Lit ce qu'une adresse publique désigne : `lire` tourne dans une transaction en lecture seule qui
+ * nomme l'organisation `slug` (ADR 0060), et toutes les lectures de ce fichier qu'elle fait, même
+ * de loin, passent par elle. Une organisation inconnue, suspendue, ou un identifiant mal formé :
+ * `findOrganisation` rend `undefined`, comme avant. Une erreur levée par `lire`, un `404` ou une
+ * redirection de SvelteKit, défait la transaction et remonte telle quelle.
+ */
+export function withPublicOrganisation<T>(slug: string, lire: () => Promise<T>): Promise<T> {
+	return withPublicOrganization(publicDatabase(), slug, (tx) => lectureEnCours.run(tx, lire));
+}
+
+/**
+ * La connexion d'une lecture qui touche une organisation : la transaction de
+ * `withPublicOrganisation`. Hors d'elle, la base ne rendrait rien sans rien dire ; on le dit.
+ */
+export function publicReader(): Transaction {
+	const tx = lectureEnCours.getStore();
+	if (!tx) throw new Error('public read outside withPublicOrganisation');
+	return tx;
 }
 
 /**
@@ -111,7 +148,7 @@ const isoDate = (value: unknown): IsoDate => String(value).slice(0, 10) as IsoDa
  */
 export async function findOrganisation(slug: string): Promise<OrganisationPublique | undefined> {
 	return rows<OrganisationPublique>(
-		await publicDatabase().execute(sql`
+		await publicReader().execute(sql`
 			select "id", "slug", "name", "time_zone", "accent_color", "default_language",
 				"enabled_language", "prayer_module", "address", "contact_phone", "contact_email",
 				"website", "access_note", "announcement", "offered_live_language",
@@ -131,7 +168,7 @@ export async function findOrganisation(slug: string): Promise<OrganisationPubliq
  */
 export async function fingerprint(organizationId: string): Promise<string> {
 	const found = rows<{ marque: string }>(
-		await publicDatabase().execute(sql`
+		await publicReader().execute(sql`
 			select
 				coalesce(max("quand")::text, 'vide') || ':' || sum("combien")::text as marque
 			from (
@@ -201,7 +238,7 @@ export interface CoursPublic {
  */
 export async function readPublicCourses(organizationId: string, langue: Langue) {
 	return rows<CourseRow & { source_title: string | null; source_description: string | null }>(
-		await publicDatabase().execute(sql`
+		await publicReader().execute(sql`
 			select c.*, c."recurrence_date"::text[] as recurrence_dates,
 				c."starts_on"::text as starts_on, c."ends_on"::text as ends_on,
 				c."recurrence_anchor_date"::text as recurrence_anchor_date,
@@ -229,35 +266,48 @@ export interface OrganisationListee {
 }
 
 /**
- * Les organisations servies au public, pour l'index des plans de site (ADR 0029). Aucun filtre ici
- * non plus : le rôle public ne voit que les organisations actives, et une organisation suspendue
- * disparaît donc du plan de site en même temps que de ses pages.
+ * Les organisations que le public peut énumérer, pour l'index des plans de site (ADR 0029) : celles
+ * de l'annuaire, et elles seules (ADR 0060). Aucun filtre ici non plus : la fonction de l'annuaire ne
+ * rend que les organisations actives et listées, et une organisation suspendue ou retirée disparaît
+ * donc de l'index en même temps que de l'annuaire. Chacune est ensuite lue dans sa propre
+ * transaction, nommée par son identifiant, comme le serait sa page.
  *
  * La date de dernière modification est celle des données réellement servies, et non l'heure de la
  * requête : un plan de site qui se dirait modifié à chaque lecture ferait réexplorer pour rien, et
  * un moteur cesse vite de le croire.
  */
 export async function listPublicOrganisations(): Promise<OrganisationListee[]> {
-	return rows<OrganisationListee>(
-		await publicDatabase().execute(sql`
-			select o."slug", o."default_language", o."enabled_language",
-				greatest(
-					o."updated_at",
-					coalesce((select max(greatest(c."updated_at", c."created_at")) from "course" c
-						where c."organization_id" = o."id"), o."updated_at"),
-					coalesce((select max(greatest(t."updated_at", t."created_at"))
-						from "course_translation" t where t."organization_id" = o."id"), o."updated_at")
-				)::text as last_modified
-			from "organization" o
-			order by o."slug"
-		`)
+	const annuaire = rows<{ slug: string }>(
+		await publicDatabase().execute(sql`select "slug" from jadwal.public_directory()`)
 	);
+	const listees: OrganisationListee[] = [];
+	for (const { slug } of annuaire) {
+		const ligne = await withPublicOrganisation(
+			slug,
+			async () =>
+				rows<OrganisationListee>(
+					await publicReader().execute(sql`
+						select o."slug", o."default_language", o."enabled_language",
+							greatest(
+								o."updated_at",
+								coalesce((select max(greatest(c."updated_at", c."created_at")) from "course" c
+									where c."organization_id" = o."id"), o."updated_at"),
+								coalesce((select max(greatest(t."updated_at", t."created_at"))
+									from "course_translation" t where t."organization_id" = o."id"), o."updated_at")
+							)::text as last_modified
+						from "organization" o
+					`)
+				)[0]
+		);
+		if (ligne) listees.push(ligne);
+	}
+	return listees.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
 }
 
 /** Les cours publiés d'une organisation, réduits à ce qu'un plan de site a besoin de connaître. */
 export async function readPublicCourseStamps(organizationId: string) {
 	return rows<{ id: string; last_modified: string }>(
-		await publicDatabase().execute(sql`
+		await publicReader().execute(sql`
 			select c."id",
 				greatest(
 					c."updated_at", c."created_at",
@@ -273,7 +323,7 @@ export async function readPublicCourseStamps(organizationId: string) {
 
 export async function readPublicRooms(organizationId: string) {
 	return rows<{ id: string; name: string; display_order: number }>(
-		await publicDatabase().execute(sql`
+		await publicReader().execute(sql`
 			select "id", "name", "display_order" from "room"
 			where "organization_id" = ${organizationId}
 			order by "display_order", "name"
@@ -283,7 +333,7 @@ export async function readPublicRooms(organizationId: string) {
 
 async function readPublicExceptions(organizationId: string, from: IsoDate, to: IsoDate) {
 	return rows<ExceptionRow>(
-		await publicDatabase().execute(sql`
+		await publicReader().execute(sql`
 			select "id", "course_id", "date"::text, "kind", "to_date"::text, "to_start"::text
 			from "session_exception"
 			where "organization_id" = ${organizationId}
@@ -294,7 +344,7 @@ async function readPublicExceptions(organizationId: string, from: IsoDate, to: I
 
 export async function readPublicPauses(organizationId: string) {
 	return rows<PauseRow>(
-		await publicDatabase().execute(sql`
+		await publicReader().execute(sql`
 			select "id", "course_id", "from_date"::text, "to_date"::text, "reason"
 			from "pause" where "organization_id" = ${organizationId} order by "from_date"
 		`)
@@ -309,7 +359,7 @@ export async function readPublicPauses(organizationId: string) {
  */
 export async function readPublicPrayerDays(organizationId: string, from: IsoDate, to: IsoDate) {
 	return rows<ResolvedPrayerRow>(
-		await publicDatabase().execute(resolvedPrayerDaysQuery(organizationId, from, to))
+		await publicReader().execute(resolvedPrayerDaysQuery(organizationId, from, to))
 	);
 }
 

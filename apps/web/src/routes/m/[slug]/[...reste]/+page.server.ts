@@ -15,7 +15,7 @@
 // l'organisation. Sous une organisation inconnue ou suspendue, rien ne change : la langue du
 // segment, sinon le français, et rien ne dit qu'une organisation a existé.
 
-import { findOrganisation } from '#lib/server/public.js';
+import { findOrganisation, withPublicOrganisation } from '#lib/server/public.js';
 import {
 	introuvable,
 	langueDuChemin,
@@ -25,13 +25,15 @@ import {
 import type { PageServerLoad } from './$types.js';
 
 export const load: PageServerLoad = async (event) => {
-	const organisation = await findOrganisation(event.params.slug);
-	if (!organisation) introuvable(event);
-	const demandee = langueDuChemin(event);
-	introuvable(
-		event,
-		demandee && languesProposees(organisation).includes(demandee)
-			? demandee
-			: langueParDefaut(organisation)
-	);
+	return withPublicOrganisation(event.params.slug, async () => {
+		const organisation = await findOrganisation(event.params.slug);
+		if (!organisation) introuvable(event);
+		const demandee = langueDuChemin(event);
+		introuvable(
+			event,
+			demandee && languesProposees(organisation).includes(demandee)
+				? demandee
+				: langueParDefaut(organisation)
+		);
+	});
 };

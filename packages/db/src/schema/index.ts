@@ -63,6 +63,13 @@ const noOrgContext = sql`(select coalesce(current_setting('jadwal.org_id', true)
  * la main. Entre parenthèses, elle est évaluée une fois par requête.
  */
 const orgAdmin = sql`(select jadwal.is_org_admin())`;
+/**
+ * L'identifiant d'URL de l'organisation qu'une lecture publique nomme (ADR 0060). Le rôle public le
+ * pose dans sa transaction, comme une adresse désigne une page : sans lui, il ne voit aucune
+ * organisation, et donc rien de ce qui en dépend. Absent, le réglage rend NULL, et la comparaison
+ * n'est jamais vraie.
+ */
+const publicSlug = sql`(select current_setting('jadwal.public_slug', true))`;
 
 /** L'identifiant doit être un UUID v7 canonique : la règle de l'étape 1 tenue par la base (ADR 0014). */
 const isUuidV7 = (column: SQLWrapper) =>
@@ -494,15 +501,18 @@ export const organization = pgTable(
 			to: superAdminRole,
 			using: sql`${table.id} = ${orgContext} or ${noOrgContext}`
 		}),
-		// Le côté public lit les organisations **actives**, sans contexte : une page publique est
-		// désignée par son identifiant d'URL (ADR 0026). Suspendre une organisation la retire du
-		// public partout à la fois, puisque toutes les autres politiques publiques passent par
-		// celle-ci pour savoir si l'organisation est ouverte.
+		// Le côté public lit une organisation **active**, et seulement celle que sa transaction nomme
+		// par son identifiant d'URL : une page publique est désignée par son adresse (ADR 0026).
+		// Suspendre une organisation la retire du public partout à la fois, puisque toutes les autres
+		// politiques publiques passent par celle-ci pour savoir si l'organisation est ouverte. Sans
+		// identifiant posé, il n'en voit aucune : il ne peut pas les énumérer, et ne connaît la liste
+		// que par la vue de l'annuaire, qui ne rend que celles qui ont choisi d'y paraître (ADR 0060,
+		// migration 0091).
 		pgPolicy('organization_public_select', {
 			as: 'permissive',
 			for: 'select',
 			to: publicRole,
-			using: sql`${table.status} = 'active'`
+			using: sql`${table.status} = 'active' and ${table.slug} = ${publicSlug}`
 		})
 	]
 );
@@ -2108,6 +2118,56 @@ export const instanceSetting = pgTable(
 	]
 );
 
+// ---------------------------------------------------------------------------------------------
+// L'annuaire (étape 26, ADR 0060)
+//
+// « Paraître dans l'annuaire », et la localité qui y accompagne le nom. Une ligne par organisation
+// qui a répondu ; une organisation sans ligne n'y paraît pas : c'est le défaut, pour les
+// organisations neuves comme pour celles qui existaient. Une table à part, et non deux colonnes de
+// l'organisation : la preuve de la migration 0089 dit l'état entier des colonnes de l'organisation
+// que le rôle public lit, et une colonne de plus la ferait échouer au rejeu.
+//
+// Le rôle public n'a aucun droit ici. Il lit l'annuaire par la vue `public_directory`, que la
+// migration 0091 écrit : les organisations actives et listées, leur identifiant d'URL, leur nom et
+// leur localité, rien d'autre.
+// ---------------------------------------------------------------------------------------------
+
+export const organizationDirectory = pgTable(
+	'organization_directory',
+	{
+		organizationId: uuid('organization_id').primaryKey(),
+		/** Faux par défaut : paraître est un choix de la personne responsable, dans ses Réglages. */
+		listed: boolean().notNull().default(false),
+		/**
+		 * La ville ou la commune que l'annuaire écrit à côté du nom, et où la recherche cherche aussi.
+		 * Gardée quand l'organisation se retire : elle revient si l'organisation paraît de nouveau.
+		 */
+		locality: text(),
+		createdAt: createdAt(),
+		updatedAt: updatedAt()
+	},
+	(table) => [
+		foreignKey({
+			columns: [table.organizationId],
+			foreignColumns: [organization.id],
+			name: 'organization_directory_organization_fk'
+		}).onDelete('cascade'),
+		// Absente, ou un texte d'une ligne qui dit quelque chose, comme le téléphone des informations.
+		ck(
+			'organization_directory_locality_ck',
+			sql`${table.locality} is null or (${table.locality} !~ '^[[:space:]]*$' and ${table.locality} !~ '[[:cntrl:]]' and char_length(${table.locality}) <= 80)`
+		),
+		// Une organisation de l'annuaire y a une localité : c'est la moitié de ce qu'il montre d'elle.
+		ck(
+			'organization_directory_listed_ck',
+			sql`not ${table.listed} or ${table.locality} is not null`
+		),
+		// Lire : les membres de l'organisation. Écrire : sa personne responsable, et le super-admin
+		// entré (ADR 0046, ADR 0025).
+		...orgPolicies('organization_directory', table.organizationId, [], { reserved: true })
+	]
+);
+
 /** Toutes les tables, pour les requêtes relationnelles de Drizzle. */
 export const schema = {
 	organization,
@@ -2133,5 +2193,6 @@ export const schema = {
 	rateLimit,
 	passkey,
 	accessRequest,
-	instanceSetting
+	instanceSetting,
+	organizationDirectory
 };

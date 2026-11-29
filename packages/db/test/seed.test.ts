@@ -130,7 +130,9 @@ describe('données de démonstration', () => {
 			invitation: 0,
 			// Ni aucune acceptation des conditions : c'est un geste de la personne, pas une donnée
 			// qu'on sème.
-			terms_acceptance: 0
+			terms_acceptance: 0,
+			// Elle paraît dans l'annuaire, à Bienne (ADR 0060).
+			organization_directory: 1
 		});
 	});
 
