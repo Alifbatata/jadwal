@@ -147,6 +147,7 @@ apps/web/src/lib/i18n/directory.ts | ALLE | Alle
 apps/web/src/lib/i18n/directory.ts | HUNSPELL_RULE_AR | ar
 apps/web/src/lib/i18n/directory.ts | AR_DIACRITICS_REPLACE | ملف
 apps/web/src/lib/i18n/directory.ts | AR_DIACRITICS_REPLACE | برنامج
+apps/web/src/lib/i18n/directory.ts | syntax_125_mobtadaa_nakira_5 | تحقّق من إملاء بحثك
 
 # apps/web/src/routes/+page.svelte
 apps/web/src/routes/+page.svelte | ACCORD_R_PERS_VERBE | couvrent
