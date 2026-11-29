@@ -67,6 +67,27 @@ plus.` (étape 19) ; avant, l'écran disait `Salle supprimée.` pour une salle q
    l'écran.
 6. **Le direct** (étape 25), quand il est réglé sur l'instance : proposer l'écoute, et les langues
    de traduction. Voir `le-direct.md`.
+7. **Annuaire** (étape 26, addendum écrit avant le code, ADR 0060, `public-annuaire.md`) :
+   `L'annuaire de ce service aide chacun à trouver votre organisation par son nom ou sa localité. Il
+montre votre nom, votre localité et le lien de votre page publique, rien d'autre.` Un formulaire à
+   part de tous les autres, pour qu'aucun envoi d'un autre formulaire ne retire l'organisation de
+   l'annuaire (la leçon du réglage de l'écoute).
+   - Absente, ce qui est le cas de toute organisation tant que personne n'a rien choisi : `Votre
+organisation ne paraît pas dans l'annuaire. Sa page s'ouvre par son lien et par son QR code, comme
+toujours.` Puis le champ `Localité`, `La ville ou la commune qui paraît à côté de votre nom.
+Exemple : Bienne`, 80 signes au plus, et le bouton `Paraître dans l'annuaire`.
+   - Présente : `Votre organisation paraît dans l'annuaire, avec la localité « Bienne ».` Puis le
+     même champ, rempli, et le bouton `Enregistrer la localité` ; enfin, dans un second formulaire,
+     le bouton `Retirer de l'annuaire`. La localité reste enregistrée quand l'organisation se
+     retire : elle revient si l'organisation paraît de nouveau.
+   - Après un geste : `Votre organisation paraît maintenant dans l'annuaire.`, `La localité est
+enregistrée.` ou `Votre organisation ne paraît plus dans l'annuaire. Son lien et son QR code
+marchent comme avant.` Un envoi qui ne change rien n'écrit rien. Chaque changement s'inscrit au
+     journal de l'organisation.
+   - Les refus : `Écrivez la localité de votre organisation.` (paraître sans localité),
+     `La localité est trop longue : 80 signes au plus.`, et, pour un formulaire forgé, `Ce choix
+n'existe pas. Rechargez la page, puis recommencez.` L'éditeur n'entre pas dans l'écran ; la base
+     refuse aussi son écriture.
 
 ## Supprimer une salle occupée
 

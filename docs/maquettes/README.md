@@ -60,6 +60,14 @@ le formulaire, le courriel « aucun compte ») ont été mis à jour à la même
 | -------------- | ----------------------------------------------------------------------------------- |
 | `le-direct.md` | proposer l'écoute (Réglages, page publique, poste « Diffuser »), langues par défaut |
 
+## L'annuaire (étape 26)
+
+| Fichier              | Écran                                                                        |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `public-annuaire.md` | trouver une organisation par nom ou localité, et garder son choix (ADR 0060) |
+
+Écrite avant le code. `responsables-reglages.md` dit, au point 7, comment une organisation y paraît.
+
 ## Les écrans récrits à l'étape 18
 
 À l'étape 18, les retours des tests du chef de projet ont récrit l'espace des responsables : chaque
@@ -94,7 +102,9 @@ jour à la même étape.
   script distant. Le texte s'affiche avec les polices du système. Depuis l'étape 18, deux liens
   mènent ailleurs, vers Google Agenda et Outlook, sur la page d'abonnement et la page d'un cours ;
   ce sont des liens que le visiteur choisit de suivre, rien n'est chargé (ADR 0048).
-- **Aucun cookie, aucun traceur.** Un visiteur ne laisse rien.
+- **Aucun cookie, aucun traceur.** Un visiteur ne laisse rien. Une seule exception, et sur sa
+  demande : l'annuaire garde l'organisation choisie quand on appuie sur `Garder ce choix`, dans un
+  cookie que seules les adresses `/annuaire` reçoivent (`public-annuaire.md`).
 - **Texte brut.** Rien de ce qu'un responsable a saisi n'est interprété comme du HTML.
 - **Les dates s'écrivent `JJ.MM.AAAA`**, précédées du nom du jour quand il aide :
   `samedi 26.09.2026`, `Samstag, 26.09.2026`, `Saturday 26.09.2026`. Seuls les mois de la vue Mois

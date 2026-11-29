@@ -101,10 +101,25 @@ publié, et la migration a ramené en brouillon toute ligne archivée. Le cours 
 réponses `404` n'a donc plus de cas. La règle ne change pas : un brouillon, une organisation
 suspendue et un identifiant inventé rendent toujours la même réponse.
 
+## Addendum du 29 novembre 2026 : le rôle public nomme l'organisation qu'il lit (ADR 0060)
+
+Le rôle public ne lit plus une organisation sans la nommer. Sa politique sur `organization` exige,
+en plus de l'état `active`, que l'identifiant d'URL soit celui que la transaction pose,
+`jadwal.public_slug`. Toutes ses autres politiques passant par celle-ci, une lecture qui ne pose
+rien ne voit aucune organisation, et rien de ce qui en dépend. Chaque route publique lit dans une
+transaction en lecture seule qui pose l'identifiant de son adresse : ce que l'adresse désigne, et
+rien d'autre.
+
+Ce qui reste vrai : un brouillon est invisible, une organisation suspendue disparaît partout à la
+fois, et la base le tient seule. Ce qui change : le rôle public ne peut plus énumérer les
+organisations. Il ne lit leur liste que par la fonction de l'annuaire, qui ne rend que celles qui ont
+choisi d'y paraître, et seulement leur nom, leur localité et leur identifiant d'URL.
+
 ## Statut
 
 Accepté, 2026-09-20. Étape 5 de la feuille de route (API publique, pages publiques, flux agenda).
 Complété le 27.09.2026 : l'état « archivé » n'existe plus.
 Complété le 29 novembre 2026 : le rôle public lit l'organisation colonne par colonne, sans les
 langues du direct ni le réglage de l'écoute, qu'il lit calculés en une seule colonne (addendum de
-l'ADR 0057).
+l'ADR 0057). Complété le 29 novembre 2026 : le rôle public nomme l'organisation qu'il lit, et
+n'énumère que l'annuaire (ADR 0060).

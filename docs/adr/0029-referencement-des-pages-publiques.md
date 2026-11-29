@@ -115,7 +115,15 @@ un autre ne verrait que le `noindex` et la ferait disparaître entièrement.
 - Avec quatre langues, chaque page logique produit quatre entrées portant chacune cinq annotations.
   C'est la taille du fichier, et non le nombre d'adresses, qui bornera l'index en premier.
 
+## Addendum du 29 novembre 2026 : l'index ne liste que l'annuaire (ADR 0060)
+
+L'index des plans de site ne liste plus que les organisations qui ont choisi de paraître dans
+l'annuaire : le rôle public n'énumère plus les autres. Une organisation absente garde son plan, à
+son adresse, et ses pages restent indexables ; l'index ne l'annonce plus. `robots.txt` autorise
+aussi `/annuaire`, une page publique. Sa version avec une recherche porte `noindex` : une recherche
+n'est pas une page à garder.
+
 ## Statut
 
 Accepté, 2026-09-21. Étape 6 de la feuille de route. Complète l'ADR 0027 (pages publiques) et
-l'ADR 0007 (langues).
+l'ADR 0007 (langues). Complété le 29 novembre 2026 : l'index ne liste que l'annuaire (ADR 0060).

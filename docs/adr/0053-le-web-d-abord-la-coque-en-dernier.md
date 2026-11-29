@@ -58,7 +58,8 @@ Le nom, le lieu, la couleur et les informations d'une organisation viennent du s
 changement de nom ou d'adresse est une saisie, pas une nouvelle version de l'application.
 
 Chaque organisation a son adresse, et cette adresse est son application. Le choix entre plusieurs
-organisations dans une même application viendra avec la deuxième.
+organisations dans une même application viendra avec la deuxième. C'est l'annuaire, à `/annuaire`
+(ADR 0060, 29 novembre 2026).
 
 Cela corrige l'ADR 0052 : il n'y a pas de variable de construction par organisation.
 
