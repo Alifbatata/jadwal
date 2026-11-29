@@ -44,11 +44,6 @@ export function publicDatabase(): Database {
 	return publicHandle.db;
 }
 
-export async function closePublicDatabase(): Promise<void> {
-	await publicHandle?.close();
-	publicHandle = undefined;
-}
-
 /**
  * Les cinq langues d'interface (ADR 0007), reprises de `i18n.ts` et non recopiées : jusqu'à
  * l'étape 18, ce fichier tenait sa propre liste, et ajouter une langue demandait de penser aux deux.

@@ -61,10 +61,6 @@ export function prayerLabel(code: string, language: Langue = 'fr'): string {
 	return nomPriere(language, code);
 }
 
-export const PRAYER_LABELS: Record<string, string> = Object.fromEntries(
-	['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map((code) => [code, prayerLabel(code)])
-);
-
 /** Le nom d'une langue d'enseignement ; un code inconnu reste tel quel. */
 export function languageLabel(code: string, language: Langue = 'fr'): string {
 	return languesEnClair(language, [code]);

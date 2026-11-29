@@ -39,11 +39,3 @@ export function superAdminDatabase(): Database {
 	superAdminHandle ??= createDatabase({ role: 'superadmin' });
 	return superAdminHandle.db;
 }
-
-/** Ferme les pools. Utile aux tests ; le serveur, lui, vit aussi longtemps que le processus. */
-export async function closeDatabases(): Promise<void> {
-	await Promise.all([authHandle?.close(), appHandle?.close(), superAdminHandle?.close()]);
-	authHandle = undefined;
-	appHandle = undefined;
-	superAdminHandle = undefined;
-}

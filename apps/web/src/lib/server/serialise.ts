@@ -9,7 +9,7 @@
 // chaque réponse et échoue à la moindre de ces valeurs.
 
 import { nextOccurrences, type CourseSchedule, type IsoDate } from '@jadwal/core';
-import { toSchedule, type CourseRow, type PauseRow } from './programme.js';
+import { type CourseRow, type PauseRow } from './programme.js';
 import type { Langue, OrganisationPublique, SeancePublique } from './public.js';
 
 /** Le rythme d'un cours, tel que la réponse le nomme. */
@@ -200,6 +200,3 @@ export function coursesOf(
 		groups: groupes
 	};
 }
-
-/** Le schéma d'un cours pour `@jadwal/core`, repris tel quel. */
-export const scheduleForCore = toSchedule;

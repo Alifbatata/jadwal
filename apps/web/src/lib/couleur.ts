@@ -69,13 +69,6 @@ export function accentValide(hex: string | null | undefined): string {
 /** La teinte du service, celle qu'une organisation reçoit tant qu'elle n'en choisit pas d'autre. */
 export const ACCENT_PAR_DEFAUT = '#0f766e';
 
-export interface Accent {
-	/** Le fond. */
-	fond: string;
-	/** Le texte posé dessus, calculé. */
-	texte: string;
-}
-
 /**
  * Les deux variables CSS d'une page, prêtes à poser dans un attribut `style`. Un seul endroit les
  * fabrique, pour que `--accent-texte` ne puisse jamais être oubliée là où `--accent` est posée.
@@ -83,10 +76,4 @@ export interface Accent {
 export function variablesAccent(hex: string | null | undefined): string {
 	const fond = accentValide(hex);
 	return `--accent: ${fond}; --accent-texte: ${texteSur(fond)}`;
-}
-
-/** L'accent d'une organisation, pour les rares endroits qui ont besoin des deux valeurs séparées. */
-export function accentDe(hex: string | null | undefined): Accent {
-	const fond = accentValide(hex);
-	return { fond, texte: texteSur(fond) };
 }
