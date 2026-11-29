@@ -199,6 +199,24 @@ ces cookies. Son choix de la langue, un formulaire `GET` depuis l'étape 21, pas
 `/m/<identifiant>/langue`, qui ne renvoie qu'à une adresse sous `/m/<identifiant>`, sur ce service,
 lue après sa normalisation : tout le reste mène à la page de l'organisation (ADR 0027).
 
+**Le choix de l'annuaire, un cookie de plus, sur demande.** Depuis l'étape 26, l'annuaire
+(`/annuaire`, ADR 0060) garde l'organisation choisie quand la personne appuie sur « Garder ce
+choix ». `jadwal_organisation` ne porte que l'identifiant d'URL d'une organisation de l'annuaire ;
+il est `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, valable un an, et son chemin est `/annuaire` :
+les pages des organisations, l'API et le widget ne le reçoivent jamais. « Oublier ce choix » le
+retire, et un choix qui ne désigne plus une organisation de l'annuaire est retiré à la visite
+suivante. L'annuaire ne lit pas la session. Il ne s'affiche dans aucun cadre, et sa page n'entre
+dans aucun cache partagé (`private, no-store`). Un envoi depuis un autre site est refusé par
+SvelteKit.
+
+**L'annuaire n'énumère que ce qu'il doit.** Le rôle public ne lit plus une organisation sans que sa
+transaction la nomme par son identifiant d'URL (`jadwal.public_slug`) : sans lui, il ne voit
+aucune organisation, ni rien de ce qui en dépend. La liste ne sort que par `jadwal.public_directory()`,
+qui ne rend que les organisations actives et listées, et seulement leur nom, leur localité et leur
+identifiant d'URL, avant que la recherche la filtre. Une recherche compte 60 signes au plus, ses
+jokers `LIKE` sont échappés, et les pages s'arrêtent à la centième. `tests/annuaire.test.ts` et
+`packages/db/test/directory.test.ts` le vérifient, et la preuve de la migration 0091 le redit.
+
 **L'appareil, lu pour deux pages publiques.** La page d'abonnement au calendrier et la page d'un
 cours lisent `Sec-CH-UA-Platform`, sinon `User-Agent`, pour proposer d'abord le bouton d'agenda qui
 convient, et leur réponse porte `Vary: Sec-CH-UA-Platform, User-Agent` (ADR 0048). L'application

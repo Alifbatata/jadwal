@@ -8,7 +8,9 @@ import type { LayoutServerLoad } from './$types.js';
  * de compte. Une page d'organisation s'affiche dans l'iframe d'un autre site (ADR 0027) ; y faire
  * apparaître « jadwal » et un bouton de déconnexion n'aurait aucun sens.
  */
-const PUBLIC = /^\/(m\/|api\/v1\/)/;
+const PUBLIC = /^\/(m\/|api\/v1\/|annuaire(\/|$))/;
+/** L'annuaire est public, mais il ne s'affiche jamais dans un cadre (ADR 0060). */
+const ANNUAIRE = /^\/annuaire(\/|$)/;
 /**
  * Les pages qui se rendent seules, sans la coquille des responsables et sans être publiques : la
  * page d'essai du widget, qui doit ressembler au site d'une organisation et non au nôtre. Elle
@@ -19,7 +21,10 @@ const NUES = /^\/widget\//;
 export const load: LayoutServerLoad = async ({ locals, url }) => {
 	// Le mode intégré, et le seul endroit du code qui le décide : c'est lui qui fait charger le
 	// script d'annonce de hauteur, et rien d'autre ne l'ajoute jamais (ADR 0005).
-	const integre = PUBLIC.test(url.pathname) && url.searchParams.get('embed') === '1';
+	const integre =
+		PUBLIC.test(url.pathname) &&
+		!ANNUAIRE.test(url.pathname) &&
+		url.searchParams.get('embed') === '1';
 	// La langue de l'espace, que le hook a déjà calculée : chaque écran la lit dans ses données
 	// (`data.language`), sans rien demander d'autre (étape 18). Une page publique porte la sienne
 	// dans ses propres données ; ici, elle n'est lue que par la page d'erreur racine, et c'est le

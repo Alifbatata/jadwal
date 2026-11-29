@@ -914,8 +914,13 @@ const RESERVES: {
 	settings: {
 		texte:
 			'Modifier les réglages : nom, fuseau horaire, couleur, formule d’accueil et langues de la page publique',
-		tables: ['organization'],
-		refus: [{ chemin: '/reglages' }, { chemin: '/reglages?/enregistrer', champs: { name: 'Volé' } }]
+		// Paraître dans l'annuaire se règle sur le même écran, dans un formulaire à part (ADR 0060).
+		tables: ['organization', 'organization_directory'],
+		refus: [
+			{ chemin: '/reglages' },
+			{ chemin: '/reglages?/enregistrer', champs: { name: 'Volé' } },
+			{ chemin: '/reglages?/annuaire', champs: { paraitre: 'non' } }
+		]
 	},
 	rooms: {
 		texte: 'Ajouter ou supprimer une salle',

@@ -15,6 +15,11 @@ declare global {
 			 * deux ; absente, la page d'erreur parle français.
 			 */
 			langue?: import('#lib/i18n.js').Langue | undefined;
+			/**
+			 * Le refus d'une recherche de l'annuaire, en `400` : la page d'erreur de `/annuaire` le
+			 * dit dans la langue de l'adresse (ADR 0060).
+			 */
+			annuaire?: import('#lib/server/annuaire.js').RefusDeRecherche | undefined;
 		}
 		interface Locals {
 			/** Qui est connecté, d'après la session vérifiée côté serveur. `null` si personne. */

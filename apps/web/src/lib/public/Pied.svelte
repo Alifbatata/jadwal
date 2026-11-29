@@ -8,14 +8,21 @@
 		langue,
 		lienAgenda,
 		integre = false
-	}: { langue: Langue; lienAgenda: string; integre?: boolean } = $props();
+	}: {
+		langue: Langue;
+		/** L'abonnement de l'organisation ; l'annuaire, qui n'en a pas, ne le passe pas. */
+		lienAgenda?: string;
+		integre?: boolean;
+	} = $props();
 	const mots = $derived(t(langue));
 </script>
 
 <footer>
 	<p>
-		<a href={lienAgenda}>{mots.subscribe}</a>
-		·
+		{#if lienAgenda}
+			<a href={lienAgenda}>{mots.subscribe}</a>
+			·
+		{/if}
 		<!-- Les conditions n'existent qu'en français : le lien le dit par `hreflang`, et son texte
 		     reste dans la langue de la page. `/conditions` refuse d'être encadrée
 		     (`frame-ancestors 'none'`) : le lien s'ouvre donc dans un nouvel onglet, et `embed.js`

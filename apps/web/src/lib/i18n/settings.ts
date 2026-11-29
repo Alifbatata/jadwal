@@ -147,6 +147,25 @@ interface SettingsTexts {
 		readonly unknownLiveLanguage: string;
 		/** « Proposer l'écoute » : ni oui ni non, venu d'un formulaire forgé. */
 		readonly unknownListening: string;
+		/** L'annuaire (ADR 0060) : paraître sans localité, une localité trop longue, un choix forgé. */
+		readonly localityRequired: string;
+		readonly localityTooLong: string;
+		readonly unknownDirectory: string;
+	};
+	/** L'annuaire (ADR 0060, docs/maquettes/responsables-reglages.md, point 7). */
+	readonly directory: {
+		readonly title: string;
+		readonly intro: string;
+		readonly off: string;
+		readonly on: (locality: string) => string;
+		readonly localityLabel: string;
+		readonly localityHelp: string;
+		readonly join: string;
+		readonly saveLocality: string;
+		readonly leave: string;
+		readonly joined: string;
+		readonly localitySaved: string;
+		readonly left: string;
 	};
 	/**
 	 * Les langues du direct (ADR 0056 amendée), quand il est réglé sur cette instance : la section ne
@@ -284,7 +303,26 @@ export const settingsTexts: Translations<SettingsTexts> = {
 				'L’heure de certains cours se règle sur une prière, ou une prière du vendredi existe. Donnez à ces cours une heure fixe ou supprimez-les avant de désactiver les heures de prière.',
 			noLiveLanguage: 'Cochez au moins une langue pour le direct.',
 			unknownLiveLanguage: 'Cette langue n’est pas proposée pour le direct.',
-			unknownListening: 'Ce choix n’existe pas. Proposez l’écoute, ou cessez de la proposer.'
+			unknownListening: 'Ce choix n’existe pas. Proposez l’écoute, ou cessez de la proposer.',
+			localityRequired: 'Écrivez la localité de votre organisation.',
+			localityTooLong: 'La localité est trop longue : 80 signes au plus.',
+			unknownDirectory: 'Ce choix n’existe pas. Rechargez la page, puis recommencez.'
+		},
+		directory: {
+			title: 'Annuaire',
+			intro:
+				'L’annuaire de ce service aide chacun à trouver votre organisation par son nom ou sa localité. Il montre votre nom, votre localité et le lien de votre page publique, rien d’autre.',
+			off: 'Votre organisation ne paraît pas dans l’annuaire. Sa page s’ouvre par son lien et par son QR code, comme toujours.',
+			on: (locality) =>
+				`Votre organisation paraît dans l’annuaire, avec la localité « ${locality} ».`,
+			localityLabel: 'Localité',
+			localityHelp: 'La ville ou la commune qui paraît à côté de votre nom. Exemple : Bienne',
+			join: 'Paraître dans l’annuaire',
+			saveLocality: 'Enregistrer la localité',
+			leave: 'Retirer de l’annuaire',
+			joined: 'Votre organisation paraît maintenant dans l’annuaire.',
+			localitySaved: 'La localité est enregistrée.',
+			left: 'Votre organisation ne paraît plus dans l’annuaire. Son lien et son QR code marchent comme avant.'
 		}
 	},
 	de: {
@@ -400,7 +438,26 @@ export const settingsTexts: Translations<SettingsTexts> = {
 			noLiveLanguage: 'Kreuzen Sie mindestens eine Sprache für die Übertragung an.',
 			unknownLiveLanguage: 'Diese Sprache wird für die Übertragung nicht angeboten.',
 			unknownListening:
-				'Diese Auswahl gibt es nicht. Bieten Sie das Zuhören an, oder hören Sie damit auf.'
+				'Diese Auswahl gibt es nicht. Bieten Sie das Zuhören an, oder hören Sie damit auf.',
+			localityRequired: 'Schreiben Sie den Ort Ihrer Organisation.',
+			localityTooLong: 'Der Ort ist zu lang: höchstens 80 Zeichen.',
+			unknownDirectory:
+				'Diese Auswahl gibt es nicht. Laden Sie die Seite neu und versuchen Sie es noch einmal.'
+		},
+		directory: {
+			title: 'Verzeichnis',
+			intro:
+				'Im Verzeichnis dieses Dienstes findet man Ihre Organisation nach Name oder Ort. Es zeigt Ihren Namen, Ihren Ort und den Link zu Ihrer öffentlichen Seite, sonst nichts.',
+			off: 'Ihre Organisation erscheint nicht im Verzeichnis. Ihre Seite öffnet sich wie immer über den Link und den QR-Code.',
+			on: (locality) => `Ihre Organisation erscheint im Verzeichnis, mit dem Ort „${locality}“.`,
+			localityLabel: 'Ort',
+			localityHelp: 'Die Stadt oder Gemeinde, die neben Ihrem Namen steht. Beispiel: Biel',
+			join: 'Im Verzeichnis erscheinen',
+			saveLocality: 'Ort speichern',
+			leave: 'Aus dem Verzeichnis entfernen',
+			joined: 'Ihre Organisation erscheint jetzt im Verzeichnis.',
+			localitySaved: 'Der Ort ist gespeichert.',
+			left: 'Ihre Organisation erscheint nicht mehr im Verzeichnis. Link und QR-Code funktionieren wie bisher.'
 		}
 	},
 	it: {
@@ -515,7 +572,25 @@ export const settingsTexts: Translations<SettingsTexts> = {
 				'L’ora di alcuni corsi dipende da una preghiera, oppure esiste una preghiera del venerdì. Dai a questi corsi un orario fisso o eliminali prima di disattivare gli orari di preghiera.',
 			noLiveLanguage: 'Seleziona almeno una lingua per la diretta.',
 			unknownLiveLanguage: 'Questa lingua non è proposta per la diretta.',
-			unknownListening: 'Questa scelta non esiste. Proponi l’ascolto, oppure smetti di proporlo.'
+			unknownListening: 'Questa scelta non esiste. Proponi l’ascolto, oppure smetti di proporlo.',
+			localityRequired: 'Scrivi la località della tua organizzazione.',
+			localityTooLong: 'La località è troppo lunga: 80 caratteri al massimo.',
+			unknownDirectory: 'Questa scelta non esiste. Ricarica la pagina, poi riprova.'
+		},
+		directory: {
+			title: 'Elenco',
+			intro:
+				'L’elenco di questo servizio aiuta chiunque a trovare la tua organizzazione per nome o per località. Mostra il tuo nome, la tua località e il link della tua pagina pubblica, nient’altro.',
+			off: 'La tua organizzazione non compare nell’elenco. La sua pagina si apre con il suo link e con il suo codice QR, come sempre.',
+			on: (locality) => `La tua organizzazione compare nell’elenco, con la località «${locality}».`,
+			localityLabel: 'Località',
+			localityHelp: 'La città o il comune che compare accanto al tuo nome. Esempio: Bienne',
+			join: 'Compari nell’elenco',
+			saveLocality: 'Salva la località',
+			leave: 'Togli dall’elenco',
+			joined: 'La tua organizzazione ora compare nell’elenco.',
+			localitySaved: 'La località è salvata.',
+			left: 'La tua organizzazione non compare più nell’elenco. Il suo link e il suo codice QR funzionano come prima.'
 		}
 	},
 	en: {
@@ -630,7 +705,25 @@ export const settingsTexts: Translations<SettingsTexts> = {
 				'Some courses have their time set by a prayer, or a Friday prayer exists. Give these courses a fixed time or delete them before switching off prayer times.',
 			noLiveLanguage: 'Tick at least one language for the broadcast.',
 			unknownLiveLanguage: 'This language is not offered for the broadcast.',
-			unknownListening: 'This choice does not exist. Offer listening, or stop offering it.'
+			unknownListening: 'This choice does not exist. Offer listening, or stop offering it.',
+			localityRequired: 'Write the town of your organisation.',
+			localityTooLong: 'The town is too long: 80 characters at most.',
+			unknownDirectory: 'This choice does not exist. Reload the page, then try again.'
+		},
+		directory: {
+			title: 'Directory',
+			intro:
+				'This service’s directory helps anyone find your organisation by its name or town. It shows your name, your town and the link to your public page, nothing else.',
+			off: 'Your organisation does not appear in the directory. Its page opens from its link and its QR code, as always.',
+			on: (locality) => `Your organisation appears in the directory, with the town “${locality}”.`,
+			localityLabel: 'Town',
+			localityHelp: 'The town or municipality shown next to your name. Example: Biel',
+			join: 'Appear in the directory',
+			saveLocality: 'Save the town',
+			leave: 'Remove from the directory',
+			joined: 'Your organisation now appears in the directory.',
+			localitySaved: 'The town is saved.',
+			left: 'Your organisation no longer appears in the directory. Its link and QR code work as before.'
 		}
 	},
 	ar: {
@@ -749,7 +842,25 @@ export const settingsTexts: Translations<SettingsTexts> = {
 				'بعض الدروس مضبوط وقتها على صلاة، أو توجد صلاة جمعة. امنح هذه الدروس وقتًا ثابتًا أو احذفها قبل إيقاف مواقيت الصلاة.',
 			noLiveLanguage: 'حدّد لغة واحدة أو أكثر للبث.',
 			unknownLiveLanguage: 'هذه اللغة غير متاحة للبث.',
-			unknownListening: 'هذا الخِيار غير موجود. أتِح الاستماع أو أوقف إتاحته.'
+			unknownListening: 'هذا الخِيار غير موجود. أتِح الاستماع أو أوقف إتاحته.',
+			localityRequired: 'اكتب مدينة مؤسستك.',
+			localityTooLong: 'اسم المدينة طويل جدًا: 80 حرفًا على الأكثر.',
+			unknownDirectory: 'هذا الخِيار غير موجود. أعد تحميل الصفحة، ثم حاول من جديد.'
+		},
+		directory: {
+			title: 'الدليل',
+			intro:
+				'يساعد دليل هذه الخدمة أي شخص على إيجاد مؤسستك باسمها أو بمدينتها. يعرض اسمك ومدينتك ورابط صفحتك العامة، ولا شيء غير ذلك.',
+			off: 'مؤسستك لا تظهر في الدليل. تُفتح صفحتها برابطها وبرمز QR الخاص بها، كما هو الحال دائمًا.',
+			on: (locality) => `مؤسستك تظهر في الدليل، مع المدينة «${locality}».`,
+			localityLabel: 'المدينة',
+			localityHelp: 'المدينة أو البلدية التي تظهر بجانب اسمك. مثال: بيل',
+			join: 'الظهور في الدليل',
+			saveLocality: 'حفظ المدينة',
+			leave: 'الإزالة من الدليل',
+			joined: 'مؤسستك تظهر الآن في الدليل.',
+			localitySaved: 'حُفظت المدينة.',
+			left: 'لم تعد مؤسستك تظهر في الدليل. رابطها ورمز QR الخاص بها يعملان كما من قبل.'
 		}
 	}
 };

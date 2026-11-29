@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { adresseDeLAnnuaire } from '#lib/annuaire.js';
 	import { accessRequestTexts } from '#lib/i18n/access-request.js';
 	import { commonTexts } from '#lib/i18n/common.js';
+	import { directoryTexts } from '#lib/i18n/directory.js';
 	import { signInTexts } from '#lib/i18n/sign-in.js';
 
 	let { data, form } = $props();
 	const text = $derived(signInTexts[data.language]);
 	const common = $derived(commonTexts[data.language]);
 	const access = $derived(accessRequestTexts[data.language].elsewhere);
+	const directory = $derived(directoryTexts[data.language].elsewhere);
 </script>
 
 <svelte:head><title>{text.title} | jadwal</title></svelte:head>
@@ -50,6 +53,12 @@
 	<!-- Un compte ouvert seul n'entre dans aucune organisation (ADR 0058) : la page dit comment en
 	     demander une. -->
 	<p>{access.question} <a href={resolve('demande-d-acces')}>{access.link}</a></p>
+	<!-- `/` mène ici quand personne n'est connecté : qui cherchait le programme d'une organisation
+	     trouve l'annuaire, dans la langue de l'écran (ADR 0060). -->
+	<p>
+		{directory.question}
+		<a href={adresseDeLAnnuaire(data.language)} data-sveltekit-reload>{directory.link}</a>
+	</p>
 {/if}
 
 <style>

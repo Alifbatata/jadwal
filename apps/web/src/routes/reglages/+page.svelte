@@ -59,6 +59,20 @@
 	const erreur = $derived(form && 'error' in form && form.error ? text.errors[form.error] : null);
 	/** La salle occupée dont la suppression attend une confirmation. */
 	const aConfirmer = $derived(form && 'roomInUse' in form ? form.roomInUse : null);
+	/** La localité de l'annuaire : ce qui a été tapé, après un refus, sinon ce qui est enregistré. */
+	const localite = $derived(
+		form && 'localite' in form ? (form.localite ?? '') : (data.annuaire?.locality ?? '')
+	);
+	/** Ce que l'écran dit après un geste de l'annuaire. */
+	const annuaireDit = $derived(
+		form && 'annuaireChange' in form && form.annuaireChange
+			? {
+					parue: text.directory.joined,
+					localite: text.directory.localitySaved,
+					retiree: text.directory.left
+				}[form.annuaireChange]
+			: null
+	);
 </script>
 
 <svelte:head><title>{text.title} | {organisation.name}</title></svelte:head>
@@ -76,6 +90,7 @@
 	<p class="succes" role="status">{form.propose ? text.live.offered : text.live.withdrawn}</p>
 {/if}
 {#if form && 'directChange' in form}<p class="succes" role="status">{text.live.saved}</p>{/if}
+{#if annuaireDit}<p class="succes" role="status">{annuaireDit}</p>{/if}
 {#if form && 'salleAjoutee' in form}<p class="succes" role="status">{text.roomAdded}</p>{/if}
 {#if form && 'salleSupprimee' in form}<p class="succes" role="status">{text.roomDeleted}</p>{/if}
 
@@ -391,6 +406,44 @@
 		</form>
 	</section>
 {/if}
+
+<!-- L'annuaire (ADR 0060, docs/maquettes/responsables-reglages.md, point 7) : un formulaire à part
+     de tous les autres, pour qu'aucun autre envoi ne retire l'organisation de l'annuaire ; se
+     retirer est un second formulaire, qui n'envoie que ce choix. Absente tant que rien n'est
+     répondu. -->
+<section aria-labelledby="annuaire-titre">
+	<h2 id="annuaire-titre">{text.directory.title}</h2>
+	<p class="aide">{text.directory.intro}</p>
+	{#if data.annuaire?.listed && data.annuaire.locality}
+		<p>{text.directory.on(data.annuaire.locality)}</p>
+	{:else}
+		<p>{text.directory.off}</p>
+	{/if}
+	<form method="post" action="?/annuaire" class="colonne">
+		<input type="hidden" name="paraitre" value="oui" />
+		<label for="localite">{text.directory.localityLabel}</label>
+		<input
+			id="localite"
+			name="locality"
+			type="text"
+			maxlength="80"
+			dir="auto"
+			autocomplete="address-level2"
+			value={localite}
+			aria-describedby="localite-aide"
+		/>
+		<p id="localite-aide" class="aide">{text.directory.localityHelp}</p>
+		<button type="submit">
+			{data.annuaire?.listed ? text.directory.saveLocality : text.directory.join}
+		</button>
+	</form>
+	{#if data.annuaire?.listed}
+		<form method="post" action="?/annuaire">
+			<input type="hidden" name="paraitre" value="non" />
+			<button type="submit">{text.directory.leave}</button>
+		</form>
+	{/if}
+</section>
 
 <style>
 	.discret {

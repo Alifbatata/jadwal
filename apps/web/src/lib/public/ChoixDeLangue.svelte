@@ -16,13 +16,20 @@
 	import { NOM_DE_LANGUE, t, type Langue } from '#lib/i18n.js';
 
 	let {
-		slug,
+		slug = '',
+		action,
 		langue,
 		langues,
 		lienLangue,
 		integre = false
 	}: {
-		slug: string;
+		/** L'organisation de la page : le choix part vers sa route `langue`. */
+		slug?: string;
+		/**
+		 * Une autre route de renvoi, pour une page publique qui n'est pas celle d'une organisation :
+		 * l'annuaire a la sienne, `/annuaire/langue` (ADR 0060).
+		 */
+		action?: string;
 		langue: Langue;
 		langues: Langue[];
 		lienLangue: (langue: Langue) => string;
@@ -30,6 +37,7 @@
 	} = $props();
 
 	const mots = $derived(t(langue));
+	const cible = $derived(action ?? resolve('/m/[slug]/langue', { slug }));
 
 	/**
 	 * L'adresse de cette page dans une autre langue, en absolu. Celle que rend `resolve` est relative
@@ -42,7 +50,7 @@
 </script>
 
 {#if langues.length > 1}
-	<form class="langues" method="get" action={resolve('/m/[slug]/langue', { slug })}>
+	<form class="langues" method="get" action={cible}>
 		{#if integre}
 			<input type="hidden" name="embed" value="1" />
 		{/if}

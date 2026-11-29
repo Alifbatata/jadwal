@@ -17,7 +17,9 @@ d'URL** (`belvedere`), jamais par un identifiant interne.
 
 ## Ce qui est servi, et ce qui ne l'est jamais
 
-Servi : les organisations **actives**, et leurs cours **publiés**.
+Servi : les organisations **actives**, et leurs cours **publiés**. Une organisation se lit par son
+identifiant d'URL ; la **liste** des organisations ne contient que celles qui ont choisi de paraître
+dans l'annuaire (ADR 0060). Une organisation absente de l'annuaire reste lisible par son identifiant.
 
 Jamais servi, et ce n'est pas une question de discrétion mais de droits — le compte qui lit pour
 vous n'a aucun accès à ces tables :
@@ -36,6 +38,7 @@ réponse** : `404` avec le même corps. Rien ne permet de deviner qu'une organis
 
 | Méthode | Chemin                                  | Ce qu'il rend                          |
 | ------- | --------------------------------------- | -------------------------------------- |
+| `GET`   | `/api/v1/organisations`                 | l'annuaire : chercher une organisation |
 | `GET`   | `/api/v1/organisations/{slug}`          | les réglages d'affichage publics       |
 | `GET`   | `/api/v1/organisations/{slug}/schedule` | les séances sur une plage de dates     |
 | `GET`   | `/api/v1/organisations/{slug}/courses`  | les cours, groupés par rythme          |
@@ -69,6 +72,43 @@ intention, et la borner en silence reviendrait à servir autre chose que ce qui 
 ```
 GET /api/v1/organisations/belvedere/schedule?from=2026-09-01&to=2027-06-30&maxDays=366
 ```
+
+## L'annuaire
+
+`GET /api/v1/organisations?q=Bienne&page=1`
+
+Les organisations qui ont choisi de paraître dans l'annuaire, dans leurs réglages, et seulement
+elles ; c'est la même liste que la page `/annuaire` (ADR 0060). Ajouté à l'étape 26 : une addition,
+et `/api/v1/` reste `/api/v1/`.
+
+```json
+{
+	"query": "Bienne",
+	"page": 1,
+	"pageSize": 20,
+	"total": 1,
+	"organizations": [{ "slug": "belvedere", "name": "Association Belvédère", "locality": "Bienne" }]
+}
+```
+
+| Paramètre | Défaut | Notes                                                                         |
+| --------- | ------ | ----------------------------------------------------------------------------- |
+| `q`       | rien   | cherché dans le nom et la localité, sans égard à la casse ; 60 signes au plus |
+| `page`    | `1`    | entier, **100 au plus** ; une valeur illisible est ignorée                    |
+
+| Champ           | Type   | Notes                                                                   |
+| --------------- | ------ | ----------------------------------------------------------------------- |
+| `query`         | chaîne | la recherche servie, sans blancs autour ; vide sans recherche           |
+| `page`          | entier | la page servie                                                          |
+| `pageSize`      | entier | vingt                                                                   |
+| `total`         | entier | combien d'organisations de l'annuaire répondent, toutes pages comprises |
+| `organizations` | liste  | `slug`, `name`, `locality`, et rien d'autre                             |
+
+Sans `q`, tout l'annuaire. L'ordre est celui du nom, puis de la localité, sans égard à la casse. Les
+caractères `%` et `_` se cherchent comme des lettres. Une page après la dernière rend une liste
+vide, avec le `total`. Passé la centième, il faut préciser la recherche : la réponse est un
+`400`. Rien ne dit qu'une organisation absente de l'annuaire existe, ni la liste, ni le total, ni le
+temps de la réponse.
 
 ## Les réglages d'affichage
 
@@ -343,6 +383,7 @@ rien n'a changé, la réponse est un `304` **sans corps**.
 | ---------------- | ---------------------------------------------------- |
 | programme, cours | `public, max-age=120, stale-while-revalidate=86400`  |
 | réglages         | `public, max-age=300, stale-while-revalidate=86400`  |
+| annuaire         | `public, max-age=300, stale-while-revalidate=86400`  |
 | agenda           | `public, max-age=3600, stale-while-revalidate=86400` |
 | état             | `no-store`                                           |
 
@@ -369,6 +410,8 @@ suppression**, que les horodatages seuls ne verraient pas.
 | Code  | `error`                | Quand                                                  |
 | ----- | ---------------------- | ------------------------------------------------------ |
 | `400` | `range_too_long`       | `maxDays` dépasse 366                                  |
+| `400` | `query_too_long`       | `q` dépasse 60 signes (annuaire)                       |
+| `400` | `page_out_of_range`    | `page` dépasse 100 (annuaire)                          |
 | `404` | `not_found`            | organisation inconnue, suspendue, ou cours non publié  |
 | `429` | `too_many_requests`    | limite de débit atteinte                               |
 | `503` | `database_unavailable` | la base ne répond pas (seulement sur `/api/v1/status`) |

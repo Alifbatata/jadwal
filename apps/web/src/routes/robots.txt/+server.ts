@@ -1,8 +1,9 @@
 // `robots.txt` (ADR 0029).
 //
-// Une seule règle autorise, une seule refuse, et la plus spécifique gagne — c'est-à-dire la plus
+// Trois règles autorisent, une seule refuse, et la plus spécifique gagne — c'est-à-dire la plus
 // longue en octets, quel que soit l'ordre des lignes. `/m/belvedere/fr` tombe sous `Allow: /m/`
-// (quatre octets), `/reglages` sous `Disallow: /` (un octet).
+// (quatre octets), `/annuaire/de` sous `Allow: /annuaire`, `/reglages` sous `Disallow: /` (un
+// octet).
 //
 // Un seul groupe `User-agent: *`. Ajouter un groupe nommé serait un piège : un robot ne retient que
 // le groupe le plus spécifique qui le désigne, et ignore alors toutes les règles du groupe général.
@@ -17,10 +18,13 @@ const CACHE = 'public, max-age=3600';
 
 export const GET: RequestHandler = ({ url }) => {
 	// Les plans de site sont explicitement autorisés : un fichier interdit d'exploration ne serait
-	// jamais lu, et la ligne `Sitemap` ci-dessous ne servirait à rien.
+	// jamais lu, et la ligne `Sitemap` ci-dessous ne servirait à rien. L'annuaire aussi, une page
+	// publique depuis l'étape 26 (ADR 0060) : `/annuaire` et ses langues, la recherche portant
+	// elle-même `noindex`.
 	const corps = [
 		'User-agent: *',
 		'Allow: /m/',
+		'Allow: /annuaire',
 		'Allow: /sitemap',
 		'Disallow: /',
 		'',

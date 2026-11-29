@@ -138,6 +138,26 @@ async function readLiveListening(tx: Transaction): Promise<boolean> {
 	return ligne.live_listening;
 }
 
+/** La localité de l'annuaire : 80 signes au plus, la borne de la base (migration 0090). */
+const LOCALITE_AU_PLUS = 80;
+
+/**
+ * La réponse de l'organisation à l'annuaire (ADR 0060), ou `null` tant qu'elle n'a rien répondu :
+ * elle n'y paraît pas.
+ */
+async function readDirectory(
+	tx: Transaction
+): Promise<{ listed: boolean; locality: string | null } | null> {
+	return (
+		rows<{ listed: boolean; locality: string | null }>(
+			await tx.execute(sql`
+				select "listed", "locality" from "organization_directory"
+				where "organization_id" = (select jadwal.current_org_id())
+			`)
+		)[0] ?? null
+	);
+}
+
 /** Les langues du direct que l'organisation a choisies (ADR 0056 amendée). */
 async function readLiveLanguages(tx: Transaction): Promise<string[]> {
 	const ligne = rows<{ live_language: string[] }>(
@@ -167,6 +187,8 @@ export const load: PageServerLoad = async (event) => {
 					}
 				: null,
 			infos: await readInfos(tx),
+			// Paraître dans l'annuaire, et la localité (ADR 0060) ; `null` tant que rien n'est répondu.
+			annuaire: await readDirectory(tx),
 			salles: await readRoomsInUse(tx),
 			languesPossibles: LANGUES,
 			timeZones: timeZoneChoices(),
@@ -368,6 +390,61 @@ export const actions: Actions = {
 			});
 		});
 		return { ecouteChange: true, propose };
+	},
+
+	/**
+	 * Paraître dans l'annuaire, et la localité qui y accompagne le nom (ADR 0060,
+	 * docs/maquettes/responsables-reglages.md, point 7). Un formulaire à part de tous les autres :
+	 * aucun envoi d'un autre formulaire ne retire l'organisation de l'annuaire, et se retirer
+	 * n'envoie que ce choix. La localité reste quand l'organisation se retire : elle revient si
+	 * l'organisation paraît de nouveau. Un envoi qui ne change rien n'écrit rien. La base réserve
+	 * l'écriture à la personne responsable, et au super-admin entré.
+	 */
+	annuaire: async (event) => {
+		const context = await mustAdminister(event);
+		const form = await event.request.formData();
+		const choix = String(form.get('paraitre') ?? '');
+		if (choix !== 'oui' && choix !== 'non') {
+			return fail(400, { error: 'unknownDirectory' as const });
+		}
+		const listed = choix === 'oui';
+		const saisie = String(form.get('locality') ?? '')
+			.normalize('NFC')
+			.trim()
+			.replace(/\s+/gu, ' ');
+		if (listed && saisie === '') {
+			return fail(400, { error: 'localityRequired' as const, localite: saisie });
+		}
+		if ([...saisie].length > LOCALITE_AU_PLUS) {
+			return fail(400, { error: 'localityTooLong' as const, localite: saisie });
+		}
+		const avant = await withSessionOrg(context, async (tx) => {
+			const enBase = await readDirectory(tx);
+			const avant = enBase ?? { listed: false, locality: null };
+			const apres = { listed, locality: listed ? saisie : avant.locality };
+			if (avant.listed === apres.listed && avant.locality === apres.locality) return avant;
+			await tx.execute(sql`
+				insert into "organization_directory" ("organization_id", "listed", "locality")
+				values (${context.organizationId}, ${apres.listed}, ${apres.locality})
+				on conflict ("organization_id") do update
+					set "listed" = excluded."listed", "locality" = excluded."locality", "updated_at" = now()
+			`);
+			await record(tx, context.organizationId, context.userId, {
+				action: 'organization.directory',
+				targetTable: 'organization_directory',
+				targetId: context.organizationId,
+				before: avant,
+				after: apres
+			});
+			return avant;
+		});
+		return {
+			annuaireChange: !listed
+				? ('retiree' as const)
+				: avant.listed
+					? ('localite' as const)
+					: ('parue' as const)
+		};
 	},
 
 	/**

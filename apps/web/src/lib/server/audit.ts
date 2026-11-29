@@ -34,6 +34,8 @@ export type AuditAction =
 	| 'organization.live_languages'
 	/** « Proposer l'écoute », allumé ou éteint (addendum de l'ADR 0057). */
 	| 'organization.live_listening'
+	/** Paraître dans l'annuaire, ou s'en retirer, et la localité (ADR 0060). */
+	| 'organization.directory'
 	| 'course.create'
 	| 'course.update'
 	| 'course.delete'

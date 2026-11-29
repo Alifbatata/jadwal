@@ -54,8 +54,8 @@ export const init: ServerInit = () => {
 const EMBEDDABLE = /^\/m\/[^/]+/;
 
 /**
- * Le côté public : pages d'une organisation, API en lecture seule, flux agenda, et les fichiers du
- * widget.
+ * Le côté public : pages d'une organisation, API en lecture seule, flux agenda, les fichiers du
+ * widget, et l'annuaire (ADR 0060), qui ne lit que le cookie de son propre choix.
  *
  * Aucune de ces routes ne lit la session, et c'est structurel plutôt que promis : le cookie n'est
  * même pas regardé, donc il n'y a rien à oublier de ne pas lire. Cela évite aussi de construire
@@ -64,7 +64,7 @@ const EMBEDDABLE = /^\/m\/[^/]+/;
  * de chaque site d'organisation, et une lecture de session par chargement serait une lecture de
  * trop.
  */
-const PUBLIC = /^\/(m\/|api\/v1\/|widget\/)/;
+const PUBLIC = /^\/(m\/|api\/v1\/|widget\/|annuaire(\/|$))/;
 
 /**
  * Les réponses qu'un autre site a le droit d'incorporer. `Cross-Origin-Resource-Policy` n'est
