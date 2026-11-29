@@ -200,9 +200,9 @@ Ce fichier fait autorité sur l'avancement. Il est mis à jour à la fin de chaq
   à la demande, par un cookie limité aux adresses de l'annuaire. La base tient le tout : le rôle
   public ne lit plus qu'une organisation que sa transaction nomme par son identifiant d'URL, et
   n'énumère que par la fonction de l'annuaire ; une organisation absente reste lisible par son
-  lien. L'index des plans de site ne cite plus que les organisations de l'annuaire. Reste à faire
-  avec ce chantier : une nouvelle version des conditions d'utilisation, qui nomme ce cookie, et
-  l'annuaire dans le parcours automatique.
+  lien. L'index des plans de site ne cite plus que les organisations de l'annuaire. Le parcours
+  automatique joue l'annuaire de bout en bout, du réglage au retrait. Reste à faire avec ce
+  chantier : une nouvelle version des conditions d'utilisation, qui nomme ce cookie.
 
 ## Fait
 
