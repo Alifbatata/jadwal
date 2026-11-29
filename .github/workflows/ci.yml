@@ -137,6 +137,13 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Le garde-fou contre les fuites (`scripts/controle-fuites.mjs`) ne tourne pas ici : sa liste
+      # de termes vit hors du dépôt, sur le poste de l'exploitant, et la CI ne l'a pas. Ce qu'elle
+      # prouve, c'est que le contrôle voit ce qu'il doit voir : l'épreuve pose des termes inventés
+      # dans des dépôts jetables, jusqu'au vrai crochet pre-push vers un dépôt nu local.
+      - name: Leak guard trial (invented terms)
+        run: node scripts/eprouver-garde-fou.mjs --sans-liste-reelle
+
       - name: Check
         run: pnpm check
 
