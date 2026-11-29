@@ -182,7 +182,10 @@ Ce fichier fait autorité sur l'avancement. Il est mis à jour à la fin de chaq
   chaque service essayé et un enregistrement, que l'exploitant fournira. Depuis le 28.11.2026,
   **le relais a son image et son modèle de production** (ADR 0059), éprouvés dans la CI avec le
   poste « Diffuser » et l'écoute dans Chrome ; l'image n'est pas encore publiée, et le playbook
-  refuse d'allumer le direct tant qu'elle n'est pas gardée.
+  refuse d'allumer le direct tant qu'elle n'est pas gardée. Depuis le 29 novembre 2026, **une
+  organisation n'a de direct que si elle propose l'écoute**, dans ses Réglages, éteinte par défaut ;
+  le super-admin fixe les langues qu'une organisation neuve reçoit ; et le relais écoute par défaut
+  sur le port 3400.
 
 ## Fait
 
@@ -1271,6 +1274,26 @@ direct:test` contre elle, dans Chrome, avec un faux micro.
   cette mesure ; le débit sortant (environ 48 Mbit/s pour 500) bornera souvent avant la machine.
 - **Ce qui n'est pas fait** : la publication de l'image et la garde qui la couvrirait ; Firefox et
   Safari, absents du poste, ne sont pas essayés ; une limite de liaisons par adresse.
+
+Puis, le 29 novembre 2026, trois petites décisions du direct (addenda des ADR 0056 et 0057) :
+
+- **Proposer l'écoute**, un réglage de l'organisation, éteint par défaut, et éteint aussi pour
+  celles qui existaient (aucune n'avait diffusé). La personne responsable, ou le super-admin entré,
+  le change d'un bouton dans les Réglages. Éteint, l'organisation n'a pas de direct : ni onglet
+  « Direct », ni vue d'écoute, ni bouton au poste « Diffuser », dont le jeton est refusé. **La base
+  le tient** : le rôle public ne lit plus ni les langues du direct ni le réglage, mais une colonne
+  que la base calcule, vide quand l'écoute n'est pas proposée. Il lit donc l'organisation colonne
+  par colonne (ADR 0026).
+- **Les langues par défaut de l'instance** : une ligne de réglages que seul le super-admin lit et
+  écrit, depuis sa console ; la base exige sa signature et l'heure. Une organisation créée depuis
+  la console en reçoit les langues ; sa personne responsable les change ensuite. Les organisations
+  qui existaient gardent les leurs.
+- **Le port par défaut du relais** devient 3400.
+- **Les tests** : 4 765 dans tout le dépôt, tous réussis, aucun sauté, et 25 liés au temps ;
+  `pnpm direct:test` 45 sur 45 ; treize fautes introduites exprès, toutes attrapées, et la preuve
+  de la migration 0089 refuse vingt-quatre états affaiblis.
+- **Ce qui n'est pas fait** : les textes allemands, italiens, anglais et arabes des deux sections
+  neuves attendent un locuteur.
 
 **Un script ou une commande qu'aucun test ne _lance_ n'est pas éprouvé.** C'est la règle du dépôt
 depuis l'étape 12, et elle répond à la question laissée ouverte à l'étape 11.
