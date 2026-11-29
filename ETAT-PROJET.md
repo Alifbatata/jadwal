@@ -191,6 +191,18 @@ Ce fichier fait autorité sur l'avancement. Il est mis à jour à la fin de chaq
   (casse, accents, blancs, fins de ligne) et relit aussi les noms de fichiers, les auteurs, les
   étiquettes, les références et les fichiers binaires. Son épreuve, à termes inventés, tourne dans
   la CI jusqu'au vrai crochet `pre-push`.
+- **Étape 26** (annuaire, nom et icône, mise en ligne, coques, magasins) : ouverte le 29 novembre
+  2026 par son premier chantier, **l'annuaire** (ADR 0060). Une organisation choisit, dans ses
+  Réglages, de paraître dans l'annuaire, avec sa localité ; c'est éteint par défaut et pour les
+  organisations qui existaient. La page `/annuaire`, dans les cinq langues et sans JavaScript,
+  cherche par nom ou par localité et ne montre que le nom, la localité et le lien ; la route
+  `/api/v1/organisations` rend la même liste. Le choix d'une organisation se garde sur l'appareil,
+  à la demande, par un cookie limité aux adresses de l'annuaire. La base tient le tout : le rôle
+  public ne lit plus qu'une organisation que sa transaction nomme par son identifiant d'URL, et
+  n'énumère que par la fonction de l'annuaire ; une organisation absente reste lisible par son
+  lien. L'index des plans de site ne cite plus que les organisations de l'annuaire. Reste à faire
+  avec ce chantier : une nouvelle version des conditions d'utilisation, qui nomme ce cookie, et
+  l'annuaire dans le parcours automatique.
 
 ## Fait
 
