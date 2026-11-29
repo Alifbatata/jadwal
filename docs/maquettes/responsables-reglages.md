@@ -65,6 +65,8 @@ plus.` (étape 19) ; avant, l'écran disait `Salle supprimée.` pour une salle q
    change et ce qui reste si on les désactive, puis le bouton `Activer les heures de prière` ou
    `Désactiver les heures de prière` (avant : « Allumer le module »). Le mot « module » a disparu de
    l'écran.
+6. **Le direct** (étape 25), quand il est réglé sur l'instance : proposer l'écoute, et les langues
+   de traduction. Voir `le-direct.md`.
 
 ## Supprimer une salle occupée
 

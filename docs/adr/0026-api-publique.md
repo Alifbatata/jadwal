@@ -105,3 +105,6 @@ suspendue et un identifiant inventé rendent toujours la même réponse.
 
 Accepté, 2026-09-20. Étape 5 de la feuille de route (API publique, pages publiques, flux agenda).
 Complété le 27.09.2026 : l'état « archivé » n'existe plus.
+Complété le 29 novembre 2026 : le rôle public lit l'organisation colonne par colonne, sans les
+langues du direct ni le réglage de l'écoute, qu'il lit calculés en une seule colonne (addendum de
+l'ADR 0057).

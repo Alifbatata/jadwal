@@ -106,3 +106,50 @@ copie dirait « pas de direct » alors qu'un direct passe peut-être.
   jamais : un réglage pour le cacher n'existe pas encore.
 - La vue d'écoute a son propre script : la promesse d'une page publique sans JavaScript ne vaut
   plus pour elle, et elle seule.
+
+## Addendum du 29 novembre 2026 : proposer l'écoute
+
+La dernière conséquence plus haut tombe : une organisation qui ne diffuse jamais ne montre plus
+d'onglet « Direct ». Le chef de projet l'a voulu ainsi, et c'est la personne responsable de
+l'organisation, ou le super-admin entré, qui en décide dans les Réglages.
+
+### Un réglage à part, éteint par défaut
+
+Une colonne de plus sur l'organisation, `live_listening`, fausse par défaut. « Aucune langue choisie
+veut dire pas d'écoute » ne tenait pas : une organisation neuve reçoit les langues par défaut de
+l'instance (addendum du même jour de l'ADR 0056) et ne propose pas l'écoute pour autant ; et
+éteindre aurait effacé le choix des langues, à refaire au rallumage.
+
+Le réglage se change d'un bouton, dans un formulaire à part de celui des langues, comme les heures
+de prière : un envoi des langues ne l'éteint jamais par oubli d'une case. Chaque changement laisse
+une ligne au journal de l'organisation ; un envoi qui ne change rien n'en laisse pas.
+
+**Les organisations qui existaient sont éteintes.** Aucune instance ne tournait, le direct n'était
+allumé nulle part, et aucune n'avait jamais diffusé : personne ne perd rien, et « allumée d'office »
+aurait contredit « éteinte par défaut ».
+
+### Sans écoute, pas de direct
+
+Ni onglet, ni `?vue=direct`, qui montre la semaine comme une vue inconnue. Et **le poste
+« Diffuser » ne diffuse pas non plus** : l'écran le dit, sans bouton, et le jeton répond 409. Un
+direct que personne ne peut trouver dépenserait des minutes pour rien ; et la personne qui écoute se
+branche au relais sans jeton (ADR 0055), donc un direct lancé quand même serait entendu de qui
+devine l'adresse. Un seul réglage décide donc de tout le direct de l'organisation.
+
+### La base tient la règle, pas seulement la page
+
+Le rôle public ne lit plus la ligne entière de l'organisation (ADR 0026) : toutes ses colonnes
+sauf `live_language` et `live_listening`. Il lit à leur place `offered_live_language`, une colonne
+**calculée par la base** : les langues quand l'écoute est proposée, une liste vide sinon. Une route
+publique, celle d'aujourd'hui ou une à venir, ne peut donc pas offrir l'écoute d'une organisation
+qui ne la propose pas, même en oubliant de lire le réglage : elle n'a pas les langues.
+
+Écrire le réglage reste à la personne responsable et au super-admin, comme le reste des Réglages ;
+le rôle public n'écrit rien. La preuve de la migration 0089 dit l'état entier des colonnes que le
+rôle applicatif écrit et que le rôle public lit.
+
+### Conséquences
+
+- **Une colonne ajoutée plus tard à l'organisation devra être nommée** pour que le public la lise :
+  la lecture se donne colonne par colonne. La preuve de la migration qui l'ajoute le rappellera.
+- Rallumer ne demande rien d'autre : les langues choisies sont restées.

@@ -54,6 +54,12 @@ le code est un défaut — de l'un ou de l'autre, et il faut trancher, pas conto
 la personne responsable invitée depuis la console) et `responsables-coquille.md` (les renvois vers
 le formulaire, le courriel « aucun compte ») ont été mis à jour à la même étape.
 
+## Le direct (étape 25)
+
+| Fichier        | Écran                                                                               |
+| -------------- | ----------------------------------------------------------------------------------- |
+| `le-direct.md` | proposer l'écoute (Réglages, page publique, poste « Diffuser »), langues par défaut |
+
 ## Les écrans récrits à l'étape 18
 
 À l'étape 18, les retours des tests du chef de projet ont récrit l'espace des responsables : chaque

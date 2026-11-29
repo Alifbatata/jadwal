@@ -123,7 +123,10 @@ son nom, dans la liste des organisations.` (jusqu'à l'étape 21 : entrer dans s
    l'inviter depuis Membres). Depuis une demande, enfin : `La demande d'accès est marquée
 acceptée.`
 
-5. **Lien de connexion de secours** :
+5. **Le direct : langues par défaut** (étape 25), quand le direct est réglé sur l'instance : les
+   langues qu'une organisation neuve reçoit. Voir `le-direct.md`.
+
+6. **Lien de connexion de secours** :
    - `Servez-vous-en quand une personne ne reçoit pas le courriel de connexion, par exemple si
 l'envoi des courriels est en panne.`
    - `Le lien s'affiche ici au lieu de partir par courriel : envoyez-le à la personne par un

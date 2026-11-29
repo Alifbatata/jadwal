@@ -172,3 +172,34 @@ deux programmes change en conséquence.
   en entrant dans chacune.
 - L'inscription ouverte à tous, décidée le même jour : un chantier à part. Elle changera qui peut
   écrire au service, et ne donnera rien de plus à un compte sans organisation.
+
+## Addendum du 29 novembre 2026 : les langues par défaut de l'instance
+
+Le premier point de « Ce qui reste » est fait. Le chef de projet l'avait dit le 27 novembre 2026 :
+le super-admin fixe les langues par défaut, pour toute l'instance ou pour une organisation, et la
+personne responsable d'une organisation les change pour la sienne.
+
+### Une ligne de réglages pour l'instance
+
+Une table d'une ligne et une seule, `instance_setting` : sa clé n'admet qu'une valeur. Elle porte les
+langues du direct qu'une organisation neuve reçoit, avec la même contrainte que celles d'une
+organisation (au moins une, parmi les sept), et la signature de la dernière écriture : qui, et
+quand.
+
+Seul le super-admin lit cette ligne et l'écrit, depuis sa console : la section n'existe que si le direct est
+réglé sur l'instance, et ne propose que les langues que le relais sert. Celles du défaut que le
+relais ne sert pas restent, comme dans les Réglages d'une organisation. **La base signe
+l'écriture** : sa politique exige la console (aucune organisation en contexte), que l'auteur soit
+la personne du contexte, et l'heure de la transaction. Personne n'ajoute ni ne supprime la ligne.
+Le crochet inscrit en plus la requête au registre des accès du super-admin, comme toutes les
+siennes.
+
+### Qui en hérite
+
+Une organisation créée depuis la console reçoit les langues de l'instance, lues dans la
+transaction qui la crée. Les organisations qui existent gardent les leurs : changer le défaut vaut
+pour les suivantes. Pour une organisation, le super-admin entre dans son espace et passe par ses
+Réglages, comme il le pouvait déjà (ADR 0025).
+
+L'écoute, elle, n'est pas héritée : une organisation neuve ne la propose pas (addendum du même
+jour de l'ADR 0057).
