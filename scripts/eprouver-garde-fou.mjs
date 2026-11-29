@@ -24,7 +24,7 @@
  * sur le disque ni affiché, seuls des rangs le sont.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -747,11 +747,19 @@ cas(
 );
 
 cas('Le vrai crochet pre-push, vers un dépôt nu local', () => {
+	// Sous Linux, git ignore sans un mot un crochet qui n'est pas exécutable : le mode suivi compte
+	// autant que le texte du crochet. La copie prend donc le mode que le dépôt enregistre.
+	const mode = spawnSync('git', ['ls-files', '-s', '.githooks/pre-push'], {
+		cwd: racine,
+		encoding: 'utf8'
+	}).stdout.split(' ')[0];
+	verifier('le crochet pre-push est suivi exécutable (100755)', mode === '100755', `mode ${mode}`);
 	const depot = depotJetable({ liste: `${DEUX_POINTS}\n`, termes: [DEUX_POINTS] });
 	for (const chemin of ['.githooks/pre-push', 'scripts/controle-dossiers-prives.mjs']) {
 		mkdirSync(dirname(join(depot.dossier, chemin)), { recursive: true });
 		copyFileSync(join(racine, chemin), join(depot.dossier, chemin));
 	}
+	chmodSync(join(depot.dossier, '.githooks/pre-push'), mode === '100755' ? 0o755 : 0o644);
 	copyFileSync(controle, join(depot.dossier, 'scripts', 'controle-fuites.mjs'));
 	depot.commit('chore: add the hook');
 	depot.git(['config', 'core.hooksPath', '.githooks']);
