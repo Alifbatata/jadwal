@@ -185,7 +185,12 @@ Ce fichier fait autorité sur l'avancement. Il est mis à jour à la fin de chaq
   refuse d'allumer le direct tant qu'elle n'est pas gardée. Depuis le 29 novembre 2026, **une
   organisation n'a de direct que si elle propose l'écoute**, dans ses Réglages, éteinte par défaut ;
   le super-admin fixe les langues qu'une organisation neuve reçoit ; et le relais écoute par défaut
-  sur le port 3400.
+  sur le port 3400. Le même jour, **le garde-fou contre les fuites est réparé** : il laissait
+  passer sans un mot une partie des termes interdits, à cause de la façon dont il découpait la
+  sortie de `git grep`. Il lit désormais lui-même les objets de git, compare des textes pliés
+  (casse, accents, blancs, fins de ligne) et relit aussi les noms de fichiers, les auteurs, les
+  étiquettes, les références et les fichiers binaires. Son épreuve, à termes inventés, tourne dans
+  la CI jusqu'au vrai crochet `pre-push`.
 
 ## Fait
 
@@ -1490,6 +1495,11 @@ qui gardait le plan a quitté la base (migration 0076).
   faut un enregistrement d'essai et une clé chez chaque service essayé. L'accord de la personne
   qui prononce le sermon est donné pour la première organisation ; il se demande à chacune.
 - **L'hébergement** : choisi à l'étape 26. Aucune instance n'est en service.
+- **L'historique déjà publié, devant le garde-fou réparé** : relu en entier le 29 novembre 2026,
+  il porte des trouvailles dans des commits poussés avant sa réparation, que ce dépôt ne réécrit
+  pas (étape 20). Le contrôle sait tenir ces trouvailles pour connues, commit par commit,
+  sans rien relâcher pour l'arbre de travail ni pour les commits à venir ; la liste proposée attend
+  l'accord de l'exploitant. D'ici là, le contrôle de tout l'historique refuse, et le dit.
 - ~~Nom public et domaine~~ : tranché à l'étape 9. Le nom de travail `jadwal` est gardé, et le
   service est servi sur `jadwal.voltia.ch`, sous-domaine à part entière et jamais un chemin de
   `voltia.ch`. Le pied de page des pages publiques, du widget et des courriels porte « jadwal, un
