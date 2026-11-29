@@ -135,6 +135,18 @@ apps/web/src/lib/i18n/members.ts | AR_DIACRITICS_REPLACE | البرنامج
 apps/web/src/lib/i18n/members.ts | AR_DIACRITICS_REPLACE | قبول
 apps/web/src/lib/i18n/members.ts | AR_DIACRITICS_REPLACE | ملف
 apps/web/src/lib/i18n/settings.ts | AR_DIACRITICS_REPLACE | البرنامج
+# L'annuaire (étape 26, ADR 0060). « 1 organisation » et « ceci signes au plus » : des libellés à
+# gabarit (famille 1) ; « 1 » est la forme du singulier, que la règle voudrait en lettres, et le
+# substitut du nombre fait lire « signes » comme un verbe. « Alle Organisationen » : le titre de la
+# liste entière, que le corpus recolle au bouton « Suchen » qui le précède ; « Alle » ouvre son libellé,
+# comme dans `i18n.ts`. « ar » : le code de langue passé à `plural`, et non un mot. « ملف » et
+# « برنامج », sans voyelles, comme ailleurs (famille 6).
+apps/web/src/lib/i18n/directory.ts | NOMBRES_EN_LETTRES | 1
+apps/web/src/lib/i18n/directory.ts | ACCORD_SUJET_VERBE | signes
+apps/web/src/lib/i18n/directory.ts | ALLE | Alle
+apps/web/src/lib/i18n/directory.ts | HUNSPELL_RULE_AR | ar
+apps/web/src/lib/i18n/directory.ts | AR_DIACRITICS_REPLACE | ملف
+apps/web/src/lib/i18n/directory.ts | AR_DIACRITICS_REPLACE | برنامج
 
 # apps/web/src/routes/+page.svelte
 apps/web/src/routes/+page.svelte | ACCORD_R_PERS_VERBE | couvrent

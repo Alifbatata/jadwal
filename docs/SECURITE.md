@@ -214,8 +214,9 @@ transaction la nomme par son identifiant d'URL (`jadwal.public_slug`) : sans lui
 aucune organisation, ni rien de ce qui en dépend. La liste ne sort que par `jadwal.public_directory()`,
 qui ne rend que les organisations actives et listées, et seulement leur nom, leur localité et leur
 identifiant d'URL, avant que la recherche la filtre. Une recherche compte 60 signes au plus, ses
-jokers `LIKE` sont échappés, et les pages s'arrêtent à la centième. `tests/annuaire.test.ts` et
-`packages/db/test/directory.test.ts` le vérifient, et la preuve de la migration 0091 le redit.
+jokers `LIKE` sont échappés, et les pages s'arrêtent à la centième. Deux fichiers de test le
+vérifient, `tests/annuaire.test.ts` et `packages/db/test/directory.test.ts`, et la preuve de la
+migration 0091 le redit.
 
 **L'appareil, lu pour deux pages publiques.** La page d'abonnement au calendrier et la page d'un
 cours lisent `Sec-CH-UA-Platform`, sinon `User-Agent`, pour proposer d'abord le bouton d'agenda qui

@@ -104,8 +104,8 @@ et `/api/v1/` reste `/api/v1/`.
 | `total`         | entier | combien d'organisations de l'annuaire répondent, toutes pages comprises |
 | `organizations` | liste  | `slug`, `name`, `locality`, et rien d'autre                             |
 
-Sans `q`, tout l'annuaire. L'ordre est celui du nom, puis de la localité, sans égard à la casse. Les
-caractères `%` et `_` se cherchent comme des lettres. Une page après la dernière rend une liste
+Sans `q`, tout l'annuaire. L'ordre est celui du nom, puis de la localité, sans égard à la casse. La
+recherche prend les caractères `%` et `_` pour des lettres. Une page après la dernière rend une liste
 vide, avec le `total`. Passé la centième, il faut préciser la recherche : la réponse est un
 `400`. Rien ne dit qu'une organisation absente de l'annuaire existe, ni la liste, ni le total, ni le
 temps de la réponse.

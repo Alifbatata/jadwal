@@ -85,10 +85,10 @@ peut être gardée ; si elle le quitte, le choix est oublié à la visite suivan
 ### Ce que la base garantit
 
 - Le réglage vit dans sa propre table, `organization_directory` : une ligne par organisation qui a
-  répondu, `listed` faux par défaut, et la localité. Une organisation sans ligne n'y paraît pas :
-  c'est le défaut, pour celles qui existent comme pour les neuves. Écrire est réservé à la personne
-  responsable (et au super-admin entré). Une table à part, et non une colonne de plus sur
-  l'organisation : la preuve de la migration 0089 dit l'état entier des colonnes de l'organisation,
+  répondu, avec sa localité et un drapeau `listed` qui vaut faux par défaut. Une organisation sans
+  ligne n'y paraît pas : c'est le défaut, pour celles qui existent comme pour les neuves. Écrire est
+  réservé à la personne responsable (et au super-admin entré). Une table à part, et non une colonne
+  de plus sur l'organisation : la preuve de la migration 0089 dit l'état entier des colonnes de l'organisation,
   et une colonne ajoutée la ferait échouer au rejeu.
 - **Le rôle public ne lit plus une organisation sans la nommer.** Sa politique sur `organization`
   exige que l'identifiant d'URL soit celui que la transaction pose, `jadwal.public_slug`. Sans lui,
@@ -117,12 +117,12 @@ peut être gardée ; si elle le quitte, le choix est oublié à la visite suivan
   son identifiant. Une lecture oubliée hors d'elle ne rend rien, et le code le dit par une erreur.
 - Les conditions d'utilisation disent « quatre cookies, et aucun autre » : ce cinquième demande une
   nouvelle version du texte, que seul le chef de projet peut décider. Elle n'est pas écrite ici.
-- La recherche ne plie pas les accents : « Zurich » ne trouve pas « Zürich ».
+- La recherche ne plie pas les accents : `Zurich` ne trouve pas `Zürich`.
 
 ## Ce qui n'est pas fait
 
 - Garder le choix depuis la page d'une organisation, ce qui servirait aux organisations absentes de
   l'annuaire. La page d'une organisation n'a ni formulaire ni cookie (ADR 0027), et vit souvent dans
-  un cadre où un cookie ne se pose pas.
+  un cadre qui ne laisse pas poser de cookie.
 - L'ouverture directe de l'organisation gardée : à reprendre avec la coque, quand la page d'une
   organisation aura un chemin de retour vers l'annuaire.
