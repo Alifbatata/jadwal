@@ -428,6 +428,32 @@
  * 24-installable et 24-hors-reseau en français et en arabe ; 24-infos en français, et l'arabe
  * pour la langue de ce qui est saisi.
  *
+ * ### L'annuaire de l'étape 26
+ *
+ * Une organisation choisit de paraître dans l'annuaire du service, avec sa localité (ADR 0060).
+ * Tout se joue à l'étape u, après l'application : le réglage est éteint au départ, allumé dans
+ * Réglages, lu par un visiteur dans un navigateur neuf, puis éteint, et l'organisation repart comme
+ * elle est arrivée (la localité écrite reste en base, réglage éteint, comme l'écran le promet).
+ *
+ * - 26-annuaire-reglage : dans Réglages, la section « Annuaire » dit que l'organisation ne paraît
+ *   pas ; « Paraître dans l'annuaire » sans localité est refusé ; avec une localité, il allume le
+ *   réglage, et la section propose « Enregistrer la localité » et « Retirer de l'annuaire » ; axe.
+ * - 26-annuaire-page : `/annuaire` sans organisation avant tout réglage ; puis, allumé, le nom, la
+ *   localité et le lien vers la page publique ; une recherche par le nom, une par la localité, une
+ *   sans réponse ; en arabe, de droite à gauche, la liste et une recherche sans réponse ; axe sur
+ *   chacune de ces pages.
+ * - 26-annuaire-choix : « Garder ce choix » pose le cookie `jadwal_organisation`, réservé à
+ *   `/annuaire` et caché du script ; la page rechargée montre le choix gardé ; « Oublier ce choix »
+ *   le retire ; axe sur la page qui montre un choix gardé.
+ * - 26-annuaire-api : `/api/v1/organisations` rend une liste vide avant, l'organisation allumée
+ *   (nom, identifiant d'URL, localité), puis une liste vide de nouveau.
+ * - 26-annuaire-retrait : « Retirer de l'annuaire » éteint le réglage ; l'organisation quitte
+ *   `/annuaire`, et le choix gardé sur l'appareil part avec elle ; sa page publique répond toujours.
+ *
+ * `/annuaire` n'a pas de JavaScript (`csr = false`) : la recherche est un formulaire `GET`, garder
+ * et oublier deux formulaires `POST`. Les langues vérifiées : le français, et l'arabe pour la liste
+ * et pour une recherche sans réponse.
+ *
  * ## La date figée (étape 19, D9)
  *
  * Le parcours ne lit plus la date de son lancement pour savoir ce qu'il attend. Il pose l'horloge
@@ -469,7 +495,7 @@
  * A3 et F1, ceux de l'espace parcourus par D2), qui change d'une image à l'autre, y sont remplacés
  * par un mot. Un passage strict échoue si une
  * vérification du catalogue n'a pas été jouée, ou si une vérification jouée n'y est pas. Le bilan
- * donne ces nombres pour chaque étape, de la 18 à la 22, puis la 24, à part.
+ * donne ces nombres pour chaque étape, de la 18 à la 22, puis la 24 et la 26, à part.
  *
  * Une vérification faite de plusieurs conditions les nomme (`verifierChaque`), qu'elle soit celle
  * d'un retour ou non : sa ligne rouge commence par « tombé : » et le nom de celles qui manquent,
@@ -1420,6 +1446,18 @@ const RETOURS_DE_L_ETAPE_24 = [
 	'24-installable',
 	'24-hors-reseau'
 ];
+/**
+ * L'annuaire de l'étape 26 (ADR 0060) : le réglage de Réglages, la page publique `/annuaire`, le
+ * choix gardé sur l'appareil, la route `/api/v1/organisations`, et le retrait. L'en-tête du script
+ * dit ce que chacun vérifie.
+ */
+const RETOURS_DE_L_ETAPE_26 = [
+	'26-annuaire-reglage',
+	'26-annuaire-page',
+	'26-annuaire-choix',
+	'26-annuaire-api',
+	'26-annuaire-retrait'
+];
 /** Tous les retours, dans l'ordre du tableau final. */
 const RETOURS = [
 	...RETOURS_DE_L_ETAPE_18,
@@ -1427,7 +1465,8 @@ const RETOURS = [
 	...RETOURS_DE_L_ETAPE_20,
 	...RETOURS_DE_L_ETAPE_21,
 	...RETOURS_DE_L_ETAPE_22,
-	...RETOURS_DE_L_ETAPE_24
+	...RETOURS_DE_L_ETAPE_24,
+	...RETOURS_DE_L_ETAPE_26
 ];
 /**
  * Chaque vérification d'un retour : `{ retour, quoi, ok, detail }`, et `impossible` pour un geste
@@ -11399,6 +11438,621 @@ async function infosVidees(navigateur, page) {
 	}
 }
 
+// ---------------------------------------------------------------------------------------------
+// u. L'annuaire (étape 26)
+// ---------------------------------------------------------------------------------------------
+
+/** La localité que la personne responsable écrit : un exemple, ni Bienne ni celle des prières. */
+const LOCALITE_DE_L_ANNUAIRE = 'Bellerive';
+/** Un morceau du nom et un morceau de la localité, en minuscules : la casse ne compte pas. */
+const RECHERCHE_PAR_LE_NOM = 'parcours';
+const RECHERCHE_PAR_LA_LOCALITE = 'belleriv';
+/** Une recherche que rien ne satisfait. */
+const RECHERCHE_SANS_REPONSE = 'introuvable';
+/** Le cookie du choix gardé (`COOKIE_DU_CHOIX`, `lib/server/annuaire.ts`). */
+const COOKIE_DU_CHOIX = 'jadwal_organisation';
+/** L'adresse de la page publique de l'organisation, dans sa langue par défaut. */
+const PAGE_DE_L_ORGANISATION = `/m/${ORGANISATION.slug}`;
+/** Ce que la page de l'annuaire dit en français (`lib/i18n/directory.ts`). */
+const ANNUAIRE = {
+	titre: 'Trouver une organisation',
+	toutes: 'Toutes les organisations',
+	vide: 'Aucune organisation ne paraît encore dans l’annuaire.',
+	uneOrganisation: '1 organisation',
+	garder: `Garder ce choix : ${ORGANISATION.nom}`,
+	gardee: 'Ce choix est gardé sur cet appareil.',
+	choixTitre: 'Votre choix sur cet appareil',
+	choixNote: 'Cet appareil garde ce seul choix, dans un cookie qui ne sert qu’à cette page.',
+	oublier: 'Oublier ce choix',
+	oubliee: 'Ce choix est oublié. Cet appareil ne garde plus rien.',
+	resultats: (requete) => `Résultats pour « ${requete} »`,
+	aucune: (requete) => `Aucune organisation de l’annuaire ne correspond à « ${requete} ».`,
+	conseil: 'Vérifiez l’orthographe, ou cherchez par la localité.'
+};
+/** Ce que la page de l'annuaire dit en arabe (`lib/i18n/directory.ts`). */
+const ANNUAIRE_EN_ARABE = {
+	titre: 'ابحث عن مؤسسة',
+	toutes: 'كل المؤسسات',
+	uneOrganisation: 'مؤسسة واحدة',
+	garder: `احفظ هذا الاختيار: ${ORGANISATION.nom}`,
+	aucune: (requete) => `لا توجد في الدليل مؤسسة توافق «${requete}».`
+};
+/** Ce que la section « Annuaire » de Réglages dit en français (`lib/i18n/settings.ts`). */
+const REGLAGE_DE_L_ANNUAIRE = {
+	titre: 'Annuaire',
+	eteint:
+		'Votre organisation ne paraît pas dans l’annuaire. Sa page s’ouvre par son lien et par son QR code, comme toujours.',
+	allume: (localite) =>
+		`Votre organisation paraît dans l’annuaire, avec la localité « ${localite} ».`,
+	localite: 'Localité',
+	aide: 'La ville ou la commune qui paraît à côté de votre nom. Exemple : Bienne',
+	paraitre: 'Paraître dans l’annuaire',
+	enregistrer: 'Enregistrer la localité',
+	retirer: 'Retirer de l’annuaire',
+	paru: 'Votre organisation paraît maintenant dans l’annuaire.',
+	retire:
+		'Votre organisation ne paraît plus dans l’annuaire. Son lien et son QR code marchent comme avant.',
+	sansLocalite: 'Écrivez la localité de votre organisation.'
+};
+
+/** La page de Réglages hydratée : une saisie faite avant serait reprise (voir `saisirLesInfos`). */
+async function reglagesHydrates(page) {
+	await page
+		.waitForFunction(() => !document.getElementById('name')?.hasAttribute('value'), undefined, {
+			timeout: 5000
+		})
+		.catch(() => undefined);
+}
+
+const sectionDeLAnnuaire = (page) => page.locator('section[aria-labelledby="annuaire-titre"]');
+
+/** Ce que la section « Annuaire » de Réglages dit, une fois la page chargée. */
+async function lireLeReglage(page) {
+	const section = sectionDeLAnnuaire(page);
+	const champ = section.locator('#localite');
+	const present = (await champ.count()) === 1;
+	return {
+		titre: await texteSIlEstLa(section.locator('h2')),
+		etat: await texteSIlEstLa(section.locator(':scope > p:not(.aide)')),
+		etiquette: await texteSIlEstLa(section.locator('label[for="localite"]')),
+		aide: present ? await descriptionDe(champ) : '',
+		localite: present ? await champ.inputValue() : '',
+		boutons: (await section.locator('button[type="submit"]').allTextContents()).map(sansBlancs)
+	};
+}
+
+/**
+ * Ce que la page `/annuaire` montre : le titre de la liste, ses phrases, son nombre, et chaque
+ * organisation (nom, adresse où mène son lien, localité, nom du bouton qui garde le choix).
+ */
+async function lireLAnnuaire(page) {
+	const entrees = await page.locator('ul.organisations li').evaluateAll((lignes) =>
+		lignes.map((ligne) => {
+			const lien = /** @type {HTMLAnchorElement | null} */ (ligne.querySelector('a'));
+			return {
+				nom: (lien?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+				chemin: lien ? new URL(lien.href).pathname : '',
+				localite: (ligne.querySelector('.localite')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+				bouton: ligne.querySelector('button')?.getAttribute('aria-label') ?? ''
+			};
+		})
+	);
+	return {
+		titre: await texteSIlEstLa(page.locator('#resultats-titre')),
+		nombre: await texteSIlEstLa(page.locator('p.nombre')),
+		phrases: (
+			await page.locator('section[aria-labelledby="resultats-titre"] p').allTextContents()
+		).map(sansBlancs),
+		entrees
+	};
+}
+
+/** Le choix gardé que la page montre, ou `null` quand elle n'en montre pas. */
+async function lireLeChoixGarde(page) {
+	const section = page.locator('section[aria-labelledby="garde-titre"]');
+	if ((await section.count()) === 0) return null;
+	const lien = section.locator('a');
+	return {
+		titre: await texteSIlEstLa(section.locator('#garde-titre')),
+		nom: await texteSIlEstLa(lien),
+		chemin: (await lien.count()) === 1 ? await cheminDuLien(lien) : '',
+		localite: await texteSIlEstLa(section.locator('.localite')),
+		note: await texteSIlEstLa(section.locator('p.note')),
+		oublier: await section.getByRole('button', { name: ANNUAIRE.oublier, exact: true }).count()
+	};
+}
+
+/** Cherche dans l'annuaire : le formulaire est un `GET`, la page se recharge sur `?q=`. */
+async function chercherDansLAnnuaire(page, requete) {
+	await (await exiger(page.locator('#q'), 'le champ de recherche')).fill(requete);
+	await envoyer(page, page.locator('form[role="search"] button[type="submit"]'));
+}
+
+/** Le cookie du choix gardé, tel que le navigateur le garde, ou `undefined`. */
+const cookieDuChoix = async (contexte) =>
+	(await contexte.cookies()).find((cookie) => cookie.name === COOKIE_DU_CHOIX);
+
+/** `/api/v1/organisations`, lu comme un programme le lit (sans cache, sans navigateur). */
+async function organisationsParLAPI(requete = '') {
+	const reponse = await fetch(`http://127.0.0.1:${PORT}/api/v1/organisations${requete}`);
+	const corps = await reponse.json().catch(() => ({}));
+	return { statut: reponse.status, type: reponse.headers.get('content-type') ?? '', corps };
+}
+
+/** La liste que l'API rend, comme une chaîne : l'ordre des clés compte aussi. */
+const listeDeLAPI = (corps) => JSON.stringify(corps.organizations ?? null);
+const ORGANISATION_DE_L_API = JSON.stringify([
+	{ slug: ORGANISATION.slug, name: ORGANISATION.nom, locality: LOCALITE_DE_L_ANNUAIRE }
+]);
+
+/**
+ * u. L'annuaire de l'étape 26 (ADR 0060). Éteint au départ : `/annuaire` et l'API n'ont pas
+ * l'organisation. La personne responsable l'allume dans Réglages, un visiteur la cherche et garde
+ * son choix, puis elle l'éteint : l'organisation repart comme elle est arrivée.
+ */
+async function annuaire(navigateur, page) {
+	etape(
+		'u. L’annuaire : éteint au départ, allumé dans Réglages, cherché, gardé sur l’appareil, éteint (étape 26)'
+	);
+	const contexte = await nouveauContexte(navigateur);
+	try {
+		const visiteur = await contexte.newPage();
+		await annuaireEteint(visiteur);
+		await reglageDeLAnnuaire(page);
+		await annuaireAllume(visiteur);
+		await annuaireEnArabe(visiteur);
+		await choixGardeSurLAppareil(visiteur, contexte);
+		await annuaireParLAPI();
+		await annuaireRetire(visiteur, contexte, page);
+	} finally {
+		await contexte.close();
+	}
+}
+
+/** Avant tout réglage : l'annuaire et l'API n'ont aucune organisation. */
+async function annuaireEteint(visiteur) {
+	await retour('26-annuaire-page', async () => {
+		const reponse = await ouvrir(visiteur, '/annuaire');
+		const lu = await lireLAnnuaire(visiteur);
+		verifierChaque(
+			'avant tout réglage, /annuaire s’ouvre en français sans aucune organisation : « Aucune organisation ne paraît encore dans l’annuaire. »',
+			{
+				200: reponse?.status() === 200,
+				'<html lang="fr" dir="ltr">':
+					(await racineDit(visiteur, 'lang')) === 'fr' &&
+					(await racineDit(visiteur, 'dir')) === 'ltr',
+				'le titre « Trouver une organisation »': (await titre(visiteur)) === ANNUAIRE.titre,
+				'« Toutes les organisations »': lu.titre === ANNUAIRE.toutes,
+				'la phrase d’un annuaire vide': lu.phrases.join('|') === ANNUAIRE.vide,
+				'aucune organisation en liste': lu.entrees.length === 0,
+				'aucun choix gardé': (await lireLeChoixGarde(visiteur)) === null
+			},
+			`rendu ${reponse?.status()} ; « ${lu.titre} » ; ${lu.phrases.join(' | ') || 'aucune phrase'} ; ${lu.entrees.length} organisation(s)`
+		);
+		await auditer(visiteur, 'annuaire fr, vide');
+	});
+	await retour('26-annuaire-api', async () => {
+		const { statut, type, corps } = await organisationsParLAPI();
+		verifierChaque(
+			'avant tout réglage, /api/v1/organisations rend une liste vide : total 0',
+			{
+				200: statut === 200,
+				JSON: type.startsWith('application/json'),
+				'total 0': corps.total === 0,
+				'aucune organisation': listeDeLAPI(corps) === '[]'
+			},
+			`rendu ${statut} ; total ${corps.total} ; ${listeDeLAPI(corps)}`
+		);
+	});
+}
+
+/** 26-annuaire-reglage : de la section de Réglages à l'organisation allumée. */
+async function reglageDeLAnnuaire(page) {
+	await retour('26-annuaire-reglage', async () => {
+		await ouvrir(page, '/reglages');
+		await reglagesHydrates(page);
+		const avant = await lireLeReglage(page);
+		verifierChaque(
+			'dans Réglages, la section « Annuaire » dit que l’organisation ne paraît pas, demande la « Localité » avec son aide, et ne propose que « Paraître dans l’annuaire »',
+			{
+				'le titre « Annuaire »': avant.titre === REGLAGE_DE_L_ANNUAIRE.titre,
+				'l’organisation ne paraît pas': avant.etat === REGLAGE_DE_L_ANNUAIRE.eteint,
+				'« Localité »': avant.etiquette === REGLAGE_DE_L_ANNUAIRE.localite,
+				'l’aide du champ': avant.aide === REGLAGE_DE_L_ANNUAIRE.aide,
+				'la localité vide': avant.localite === '',
+				'« Paraître dans l’annuaire », seul':
+					avant.boutons.join('|') === REGLAGE_DE_L_ANNUAIRE.paraitre
+			},
+			`« ${avant.titre} » ; « ${avant.etat} » ; « ${avant.etiquette} » ; « ${avant.aide} » ; ${avant.boutons.join(' | ') || 'aucun bouton'}`
+		);
+
+		// Sans localité : refusé, et rien ne paraît.
+		const formulaire = sectionDeLAnnuaire(page).locator('form[action="?/annuaire"]:has(#localite)');
+		const envoi = (await exiger(formulaire, 'le formulaire de l’annuaire')).locator(
+			'button[type="submit"]'
+		);
+		await envoyer(page, envoi);
+		const refus = await texteSIlEstLa(page.locator('p.erreur[role="alert"]'));
+		const message = await texteSIlEstLa(page.getByRole('status'));
+		await ouvrir(page, '/reglages');
+		const apresLeRefus = await lireLeReglage(page);
+		verifierChaque(
+			'« Paraître dans l’annuaire » sans localité est refusé : « Écrivez la localité de votre organisation. », et rien n’est enregistré',
+			{
+				'la phrase du refus': refus === REGLAGE_DE_L_ANNUAIRE.sansLocalite,
+				'aucun message de réussite': message === '',
+				'la section dit toujours que l’organisation ne paraît pas':
+					apresLeRefus.etat === REGLAGE_DE_L_ANNUAIRE.eteint
+			},
+			`« ${refus || 'aucun refus'} » ; « ${message || 'aucun message'} » ; « ${apresLeRefus.etat} »`
+		);
+
+		// Avec une localité : l'organisation paraît.
+		await reglagesHydrates(page);
+		await (
+			await exiger(page.locator('#localite'), 'le champ « Localité »')
+		).fill(LOCALITE_DE_L_ANNUAIRE);
+		await envoyer(page, envoi);
+		const paru = await texteSIlEstLa(page.getByRole('status'));
+		const apres = await lireLeReglage(page);
+		verifierChaque(
+			'avec la localité « Bellerive », « Paraître dans l’annuaire » allume le réglage : « Votre organisation paraît maintenant dans l’annuaire. », la section dit la localité, et propose « Enregistrer la localité » et « Retirer de l’annuaire »',
+			{
+				[`« ${REGLAGE_DE_L_ANNUAIRE.paru} »`]: paru === REGLAGE_DE_L_ANNUAIRE.paru,
+				'la section dit la localité':
+					apres.etat === REGLAGE_DE_L_ANNUAIRE.allume(LOCALITE_DE_L_ANNUAIRE),
+				'le champ garde la localité': apres.localite === LOCALITE_DE_L_ANNUAIRE,
+				'« Enregistrer la localité » et « Retirer de l’annuaire »':
+					apres.boutons.join('|') ===
+					`${REGLAGE_DE_L_ANNUAIRE.enregistrer}|${REGLAGE_DE_L_ANNUAIRE.retirer}`
+			},
+			`« ${paru || 'aucun message'} » ; « ${apres.etat} » ; « ${apres.localite} » ; ${apres.boutons.join(' | ') || 'aucun bouton'}`
+		);
+		await auditer(page, 'réglages, annuaire allumé');
+		const graves = gravesSur(['réglages, annuaire allumé']);
+		verifier(
+			'axe ne relève rien de sérieux sur Réglages, section « Annuaire » allumée',
+			graves.length === 0,
+			graves.map((grave) => `${grave.regle} : ${grave.cible}`).join(' ; ')
+		);
+	});
+}
+
+/** L'annuaire, une fois l'organisation allumée : sa ligne, son lien, trois recherches. */
+async function annuaireAllume(visiteur) {
+	await retour('26-annuaire-page', async () => {
+		await ouvrir(visiteur, '/annuaire');
+		const lu = await lireLAnnuaire(visiteur);
+		const premiere = lu.entrees[0];
+		verifierChaque(
+			'allumé, /annuaire montre « Centre du Parcours » avec sa localité « Bellerive », « 1 organisation », et « Garder ce choix » nommé pour elle',
+			{
+				'« Toutes les organisations »': lu.titre === ANNUAIRE.toutes,
+				'« 1 organisation »': lu.nombre === ANNUAIRE.uneOrganisation,
+				'une seule organisation': lu.entrees.length === 1,
+				'son nom': premiere?.nom === ORGANISATION.nom,
+				'sa localité': premiere?.localite === LOCALITE_DE_L_ANNUAIRE,
+				'son lien vers sa page publique': premiere?.chemin === PAGE_DE_L_ORGANISATION,
+				'le bouton « Garder ce choix » nommé pour elle': premiere?.bouton === ANNUAIRE.garder,
+				'aucun choix gardé': (await lireLeChoixGarde(visiteur)) === null
+			},
+			`« ${lu.titre} » ; « ${lu.nombre} » ; ${lu.entrees.map((entree) => `${entree.nom}, ${entree.localite}, ${entree.chemin}`).join(' ; ') || 'aucune organisation'}`
+		);
+		await auditer(visiteur, 'annuaire fr, avec une organisation');
+
+		await suivre(
+			visiteur,
+			await exiger(visiteur.locator('ul.organisations li a'), 'le lien de l’organisation'),
+			PAGE_DE_L_ORGANISATION
+		);
+		const nomSurSaPage = await texteSIlEstLa(visiteur.locator('h1'));
+		verifierChaque(
+			'le lien de l’organisation, dans l’annuaire, ouvre sa page publique /m/centre-parcours',
+			{
+				'l’adresse de sa page': chemin(visiteur) === PAGE_DE_L_ORGANISATION,
+				'son nom en titre': nomSurSaPage === ORGANISATION.nom
+			},
+			`${chemin(visiteur)} ; « ${nomSurSaPage} »`
+		);
+
+		// La recherche ne tient pas compte de la casse, et lit le nom comme la localité.
+		for (const { label, requete } of [
+			{
+				label:
+					'une recherche par le nom, « parcours », trouve l’organisation du parcours, sans tenir compte de la casse',
+				requete: RECHERCHE_PAR_LE_NOM
+			},
+			{
+				label: 'une recherche par la localité, « belleriv », trouve l’organisation du parcours',
+				requete: RECHERCHE_PAR_LA_LOCALITE
+			}
+		]) {
+			await ouvrir(visiteur, '/annuaire');
+			await chercherDansLAnnuaire(visiteur, requete);
+			const trouve = await lireLAnnuaire(visiteur);
+			const sienne = trouve.entrees[0];
+			verifierChaque(
+				label,
+				{
+					'la recherche dans l’adresse': new URL(visiteur.url()).searchParams.get('q') === requete,
+					'le champ la garde': (await visiteur.locator('#q').inputValue()) === requete,
+					[`« ${ANNUAIRE.resultats(requete)} »`]: trouve.titre === ANNUAIRE.resultats(requete),
+					'« 1 organisation »': trouve.nombre === ANNUAIRE.uneOrganisation,
+					'l’organisation du parcours, seule':
+						trouve.entrees.length === 1 &&
+						sienne?.nom === ORGANISATION.nom &&
+						sienne.localite === LOCALITE_DE_L_ANNUAIRE &&
+						sienne.chemin === PAGE_DE_L_ORGANISATION
+				},
+				`${visiteur.url()} ; « ${trouve.titre} » ; ${trouve.entrees.map((entree) => entree.nom).join(', ') || 'aucune organisation'}`
+			);
+		}
+
+		await ouvrir(visiteur, '/annuaire');
+		await chercherDansLAnnuaire(visiteur, RECHERCHE_SANS_REPONSE);
+		const rien = await lireLAnnuaire(visiteur);
+		const meta = visiteur.locator('meta[name="robots"]');
+		const robots = (await meta.count()) === 1 ? await meta.getAttribute('content') : null;
+		verifierChaque(
+			'une recherche sans réponse, « introuvable », le dit : « Aucune organisation de l’annuaire ne correspond à « introuvable ». », avec « Vérifiez l’orthographe, ou cherchez par la localité. », et la page demande aux moteurs de ne pas la garder',
+			{
+				[`« ${ANNUAIRE.resultats(RECHERCHE_SANS_REPONSE)} »`]:
+					rien.titre === ANNUAIRE.resultats(RECHERCHE_SANS_REPONSE),
+				'la phrase de l’absence': rien.phrases[0] === ANNUAIRE.aucune(RECHERCHE_SANS_REPONSE),
+				'le conseil': rien.phrases[1] === ANNUAIRE.conseil,
+				'aucune organisation': rien.entrees.length === 0,
+				'aucun nombre': rien.nombre === '',
+				noindex: robots === 'noindex'
+			},
+			`« ${rien.titre} » ; ${rien.phrases.join(' | ') || 'aucune phrase'} ; robots « ${robots ?? 'absent'} »`
+		);
+		await auditer(visiteur, 'annuaire fr, recherche sans réponse');
+	});
+}
+
+/** L'annuaire en arabe : de droite à gauche, la liste, puis une recherche sans réponse. */
+async function annuaireEnArabe(visiteur) {
+	await retour('26-annuaire-page', async () => {
+		const reponse = await ouvrir(visiteur, '/annuaire/ar');
+		const lu = await lireLAnnuaire(visiteur);
+		const premiere = lu.entrees[0];
+		const orientaux = [...new Set((await visiteur.content()).match(CHIFFRES_ORIENTAUX) ?? [])];
+		verifierChaque(
+			'en arabe, /annuaire/ar s’ouvre de droite à gauche, avec l’organisation, sa localité et son lien, en chiffres latins',
+			{
+				200: reponse?.status() === 200,
+				'<html lang="ar" dir="rtl">':
+					(await racineDit(visiteur, 'lang')) === 'ar' &&
+					(await racineDit(visiteur, 'dir')) === 'rtl',
+				'le titre': (await titre(visiteur)) === ANNUAIRE_EN_ARABE.titre,
+				'« كل المؤسسات »': lu.titre === ANNUAIRE_EN_ARABE.toutes,
+				'« مؤسسة واحدة »': lu.nombre === ANNUAIRE_EN_ARABE.uneOrganisation,
+				'une seule organisation, avec son nom, sa localité et son lien':
+					lu.entrees.length === 1 &&
+					premiere?.nom === ORGANISATION.nom &&
+					premiere.localite === LOCALITE_DE_L_ANNUAIRE &&
+					premiere.chemin === PAGE_DE_L_ORGANISATION,
+				'le bouton qui garde le choix, nommé pour elle':
+					premiere?.bouton === ANNUAIRE_EN_ARABE.garder,
+				'aucun chiffre arabe oriental': orientaux.length === 0
+			},
+			`rendu ${reponse?.status()} ; « ${lu.titre} » ; « ${lu.nombre} » ; ${premiere ? `${premiere.nom}, ${premiere.localite}` : 'aucune organisation'}`
+		);
+		await auditer(visiteur, 'annuaire ar, avec une organisation');
+
+		await chercherDansLAnnuaire(visiteur, RECHERCHE_SANS_REPONSE);
+		const rien = await lireLAnnuaire(visiteur);
+		verifierChaque(
+			'en arabe, une recherche sans réponse le dit dans cette langue, sans organisation, de droite à gauche',
+			{
+				'la phrase de l’absence':
+					rien.phrases[0] === ANNUAIRE_EN_ARABE.aucune(RECHERCHE_SANS_REPONSE),
+				'une phrase de conseil': rien.phrases.length === 2,
+				'aucune organisation': rien.entrees.length === 0,
+				'dir="rtl"': (await racineDit(visiteur, 'dir')) === 'rtl'
+			},
+			`${visiteur.url()} ; ${rien.phrases.join(' | ') || 'aucune phrase'}`
+		);
+		await auditer(visiteur, 'annuaire ar, recherche sans réponse');
+
+		const noms = [
+			'annuaire fr, vide',
+			'annuaire fr, avec une organisation',
+			'annuaire fr, recherche sans réponse',
+			'annuaire ar, avec une organisation',
+			'annuaire ar, recherche sans réponse'
+		];
+		const graves = gravesSur(noms);
+		verifier(
+			'axe ne relève rien de sérieux sur l’annuaire, en français et en arabe, avec et sans résultat',
+			graves.length === 0,
+			graves.map((grave) => `${grave.regle} : ${grave.cible}`).join(' ; ')
+		);
+	});
+}
+
+/** 26-annuaire-choix : « Garder ce choix », le cookie, la page rechargée, « Oublier ce choix ». */
+async function choixGardeSurLAppareil(visiteur, contexte) {
+	await retour('26-annuaire-choix', async () => {
+		await ouvrir(visiteur, '/annuaire');
+		const garder = visiteur.getByRole('button', { name: ANNUAIRE.garder, exact: true });
+		await envoyer(visiteur, await exiger(garder, 'le bouton « Garder ce choix : … »'));
+		const gardee = await texteSIlEstLa(visiteur.getByRole('status'));
+		const cookie = await cookieDuChoix(contexte);
+		verifierChaque(
+			'dans l’annuaire, « Garder ce choix : Centre du Parcours » dit « Ce choix est gardé sur cet appareil. » et pose le cookie jadwal_organisation : son identifiant d’URL, réservé à /annuaire, caché du script',
+			{
+				[`« ${ANNUAIRE.gardee} »`]: gardee === ANNUAIRE.gardee,
+				'le cookie jadwal_organisation': cookie !== undefined,
+				'son identifiant d’URL': cookie?.value === ORGANISATION.slug,
+				'réservé à /annuaire': cookie?.path === '/annuaire',
+				'caché du script': cookie?.httpOnly === true,
+				'SameSite=Lax': cookie?.sameSite === 'Lax'
+			},
+			`« ${gardee || 'aucun message'} » ; ${cookie ? `${cookie.name}=${cookie.value} ${cookie.path} httpOnly=${cookie.httpOnly} ${cookie.sameSite}` : 'aucun cookie'}`
+		);
+
+		await ouvrir(visiteur, '/annuaire');
+		const choix = await lireLeChoixGarde(visiteur);
+		verifierChaque(
+			'rechargé, /annuaire montre « Votre choix sur cet appareil » : le lien vers la page de l’organisation, sa localité, la note du cookie et « Oublier ce choix »',
+			{
+				'« Votre choix sur cet appareil »': choix?.titre === ANNUAIRE.choixTitre,
+				'le lien vers la page de l’organisation':
+					choix?.nom === ORGANISATION.nom && choix.chemin === PAGE_DE_L_ORGANISATION,
+				'sa localité': choix?.localite === LOCALITE_DE_L_ANNUAIRE,
+				'la note du cookie': choix?.note === ANNUAIRE.choixNote,
+				'« Oublier ce choix »': choix?.oublier === 1
+			},
+			choix
+				? `« ${choix.titre} » ; ${choix.nom}, ${choix.localite}, ${choix.chemin} ; « ${choix.note} »`
+				: 'aucun choix gardé'
+		);
+		await auditer(visiteur, 'annuaire fr, choix gardé');
+		const graves = gravesSur(['annuaire fr, choix gardé']);
+		verifier(
+			'axe ne relève rien de sérieux sur l’annuaire, choix gardé',
+			graves.length === 0,
+			graves.map((grave) => `${grave.regle} : ${grave.cible}`).join(' ; ')
+		);
+
+		const oublier = visiteur.getByRole('button', { name: ANNUAIRE.oublier, exact: true });
+		await envoyer(visiteur, await exiger(oublier, 'le bouton « Oublier ce choix »'));
+		const oubliee = await texteSIlEstLa(visiteur.getByRole('status'));
+		await ouvrir(visiteur, '/annuaire');
+		const reste = await lireLeChoixGarde(visiteur);
+		const cookieRestant = await cookieDuChoix(contexte);
+		verifierChaque(
+			'« Oublier ce choix » dit « Ce choix est oublié. Cet appareil ne garde plus rien. » : rechargé, l’annuaire ne montre plus de choix gardé, et le cookie est parti',
+			{
+				[`« ${ANNUAIRE.oubliee} »`]: oubliee === ANNUAIRE.oubliee,
+				'aucun choix gardé sur la page': reste === null,
+				'aucun cookie': cookieRestant === undefined,
+				'l’organisation reste dans la liste':
+					(await visiteur.locator('ul.organisations li').count()) === 1
+			},
+			`« ${oubliee || 'aucun message'} » ; ${reste ? 'un choix est encore gardé' : 'aucun choix'} ; ${cookieRestant ? 'cookie encore là' : 'aucun cookie'}`
+		);
+	});
+}
+
+/** 26-annuaire-api : l'organisation allumée, par son nom comme par sa localité. */
+async function annuaireParLAPI() {
+	await retour('26-annuaire-api', async () => {
+		const tout = await organisationsParLAPI();
+		verifierChaque(
+			'allumé, /api/v1/organisations rend l’organisation : son identifiant d’URL, son nom et sa localité, rien d’autre, vingt par page',
+			{
+				200: tout.statut === 200,
+				JSON: tout.type.startsWith('application/json'),
+				'total 1': tout.corps.total === 1,
+				'page 1, vingt par page': tout.corps.page === 1 && tout.corps.pageSize === 20,
+				'aucune recherche': tout.corps.query === '',
+				'l’organisation, avec ces trois champs seulement':
+					listeDeLAPI(tout.corps) === ORGANISATION_DE_L_API
+			},
+			`rendu ${tout.statut} ; total ${tout.corps.total} ; ${listeDeLAPI(tout.corps)}`
+		);
+		const parLaLocalite = await organisationsParLAPI(`?q=${RECHERCHE_PAR_LA_LOCALITE}`);
+		const sansReponse = await organisationsParLAPI(`?q=${RECHERCHE_SANS_REPONSE}`);
+		verifierChaque(
+			'dans /api/v1/organisations, une recherche par la localité, « belleriv », rend l’organisation, et une recherche sans réponse, « introuvable », une liste vide',
+			{
+				'la localité': listeDeLAPI(parLaLocalite.corps) === ORGANISATION_DE_L_API,
+				'la recherche rendue': parLaLocalite.corps.query === RECHERCHE_PAR_LA_LOCALITE,
+				'aucune réponse': listeDeLAPI(sansReponse.corps) === '[]' && sansReponse.corps.total === 0
+			},
+			`${listeDeLAPI(parLaLocalite.corps)} ; ${listeDeLAPI(sansReponse.corps)}`
+		);
+	});
+}
+
+/**
+ * Le retrait : le choix est gardé de nouveau, puis la personne responsable retire l'organisation de
+ * l'annuaire. L'organisation quitte la liste et l'API, le choix gardé part avec elle, et sa page
+ * publique répond toujours.
+ */
+async function annuaireRetire(visiteur, contexte, page) {
+	await retour('26-annuaire-retrait', async () => {
+		await ouvrir(visiteur, '/annuaire');
+		const garder = visiteur.getByRole('button', { name: ANNUAIRE.garder, exact: true });
+		await envoyer(visiteur, await exiger(garder, 'le bouton « Garder ce choix : … »'));
+		const gardeAvant = await cookieDuChoix(contexte);
+
+		await ouvrir(page, '/reglages');
+		await reglagesHydrates(page);
+		const retirer = sectionDeLAnnuaire(page).locator(
+			'form[action="?/annuaire"]:has(input[name="paraitre"][value="non"]) button[type="submit"]'
+		);
+		await envoyer(page, await exiger(retirer, 'le bouton « Retirer de l’annuaire »'));
+		const retire = await texteSIlEstLa(page.getByRole('status'));
+		const reglage = await lireLeReglage(page);
+		verifierChaque(
+			'« Retirer de l’annuaire » éteint le réglage : « Votre organisation ne paraît plus dans l’annuaire. Son lien et son QR code marchent comme avant. », la localité reste dans le champ, et « Paraître dans l’annuaire » revient',
+			{
+				[`« ${REGLAGE_DE_L_ANNUAIRE.retire} »`]: retire === REGLAGE_DE_L_ANNUAIRE.retire,
+				'la section dit que l’organisation ne paraît pas':
+					reglage.etat === REGLAGE_DE_L_ANNUAIRE.eteint,
+				'la localité reste dans le champ': reglage.localite === LOCALITE_DE_L_ANNUAIRE,
+				'« Paraître dans l’annuaire », seul':
+					reglage.boutons.join('|') === REGLAGE_DE_L_ANNUAIRE.paraitre
+			},
+			`« ${retire || 'aucun message'} » ; « ${reglage.etat} » ; « ${reglage.localite} » ; ${reglage.boutons.join(' | ') || 'aucun bouton'}`
+		);
+
+		await ouvrir(visiteur, '/annuaire');
+		const lu = await lireLAnnuaire(visiteur);
+		const choix = await lireLeChoixGarde(visiteur);
+		const cookieApres = await cookieDuChoix(contexte);
+		verifierChaque(
+			'éteint, l’organisation quitte /annuaire : la liste est vide, le choix gardé sur l’appareil part avec elle, et le cookie est retiré',
+			{
+				'le cookie était posé avant': gardeAvant?.value === ORGANISATION.slug,
+				'la phrase d’un annuaire vide': lu.phrases.join('|') === ANNUAIRE.vide,
+				'aucune organisation en liste': lu.entrees.length === 0,
+				'aucun choix gardé sur la page': choix === null,
+				'le cookie est retiré': cookieApres === undefined
+			},
+			`${lu.entrees.length} organisation(s) ; ${choix ? 'un choix est encore gardé' : 'aucun choix'} ; ${cookieApres ? 'cookie encore là' : 'aucun cookie'}`
+		);
+
+		await ouvrir(visiteur, '/annuaire');
+		await chercherDansLAnnuaire(visiteur, RECHERCHE_PAR_LE_NOM);
+		const cherche = await lireLAnnuaire(visiteur);
+		verifierChaque(
+			'éteint, une recherche par le nom, « parcours », ne la trouve plus : « Aucune organisation de l’annuaire ne correspond à « parcours ». »',
+			{
+				'la phrase de l’absence': cherche.phrases[0] === ANNUAIRE.aucune(RECHERCHE_PAR_LE_NOM),
+				'aucune organisation': cherche.entrees.length === 0
+			},
+			`${cherche.phrases.join(' | ') || 'aucune phrase'} ; ${cherche.entrees.length} organisation(s)`
+		);
+
+		const reponse = await ouvrir(visiteur, PAGE_DE_L_ORGANISATION);
+		const nom = await texteSIlEstLa(visiteur.locator('h1'));
+		verifierChaque(
+			'éteint, sa page publique /m/centre-parcours répond toujours, sous son nom',
+			{
+				200: reponse?.status() === 200,
+				'son nom en titre': nom === ORGANISATION.nom
+			},
+			`rendu ${reponse?.status()} ; « ${nom} »`
+		);
+	});
+	await retour('26-annuaire-api', async () => {
+		const { statut, corps } = await organisationsParLAPI();
+		verifierChaque(
+			'éteint, /api/v1/organisations ne rend plus rien : total 0',
+			{
+				200: statut === 200,
+				'total 0': corps.total === 0,
+				'aucune organisation': listeDeLAPI(corps) === '[]'
+			},
+			`rendu ${statut} ; total ${corps.total} ; ${listeDeLAPI(corps)}`
+		);
+	});
+}
+
 /**
  * s. Les conditions de l'étape 22 sont une nouvelle version, que chacun accepte de nouveau (ADR
  * 0044). L'acceptation de la personne du parcours est ramenée, dans la base, à la version de
@@ -11799,6 +12453,31 @@ B3 | une responsable qui se donne le rôle d’éditeur arrive sur « À venir �
 24-hors-reseau | le serveur repris, « Aujourd’hui » vient de lui : la mention de copie est de nouveau cachée
 24-hors-reseau | l’espace des responsables n’est sous la main d’aucun travailleur : /connexion n’en a pas, et le seul que ce navigateur connaît a pour portée /m/
 24-infos | les six champs vidés, « Informations enregistrées. » : l’onglet « Infos » quitte la page publique, et son adresse ouvre le programme de la semaine
+26-annuaire-page | avant tout réglage, /annuaire s’ouvre en français sans aucune organisation : « Aucune organisation ne paraît encore dans l’annuaire. »
+26-annuaire-api | avant tout réglage, /api/v1/organisations rend une liste vide : total 0
+26-annuaire-reglage | dans Réglages, la section « Annuaire » dit que l’organisation ne paraît pas, demande la « Localité » avec son aide, et ne propose que « Paraître dans l’annuaire »
+26-annuaire-reglage | « Paraître dans l’annuaire » sans localité est refusé : « Écrivez la localité de votre organisation. », et rien n’est enregistré
+26-annuaire-reglage | avec la localité « Bellerive », « Paraître dans l’annuaire » allume le réglage : « Votre organisation paraît maintenant dans l’annuaire. », la section dit la localité, et propose « Enregistrer la localité » et « Retirer de l’annuaire »
+26-annuaire-reglage | axe ne relève rien de sérieux sur Réglages, section « Annuaire » allumée
+26-annuaire-page | allumé, /annuaire montre « Centre du Parcours » avec sa localité « Bellerive », « 1 organisation », et « Garder ce choix » nommé pour elle
+26-annuaire-page | le lien de l’organisation, dans l’annuaire, ouvre sa page publique /m/centre-parcours
+26-annuaire-page | une recherche par le nom, « parcours », trouve l’organisation du parcours, sans tenir compte de la casse
+26-annuaire-page | une recherche par la localité, « belleriv », trouve l’organisation du parcours
+26-annuaire-page | une recherche sans réponse, « introuvable », le dit : « Aucune organisation de l’annuaire ne correspond à « introuvable ». », avec « Vérifiez l’orthographe, ou cherchez par la localité. », et la page demande aux moteurs de ne pas la garder
+26-annuaire-page | en arabe, /annuaire/ar s’ouvre de droite à gauche, avec l’organisation, sa localité et son lien, en chiffres latins
+26-annuaire-page | en arabe, une recherche sans réponse le dit dans cette langue, sans organisation, de droite à gauche
+26-annuaire-page | axe ne relève rien de sérieux sur l’annuaire, en français et en arabe, avec et sans résultat
+26-annuaire-choix | dans l’annuaire, « Garder ce choix : Centre du Parcours » dit « Ce choix est gardé sur cet appareil. » et pose le cookie jadwal_organisation : son identifiant d’URL, réservé à /annuaire, caché du script
+26-annuaire-choix | rechargé, /annuaire montre « Votre choix sur cet appareil » : le lien vers la page de l’organisation, sa localité, la note du cookie et « Oublier ce choix »
+26-annuaire-choix | axe ne relève rien de sérieux sur l’annuaire, choix gardé
+26-annuaire-choix | « Oublier ce choix » dit « Ce choix est oublié. Cet appareil ne garde plus rien. » : rechargé, l’annuaire ne montre plus de choix gardé, et le cookie est parti
+26-annuaire-api | allumé, /api/v1/organisations rend l’organisation : son identifiant d’URL, son nom et sa localité, rien d’autre, vingt par page
+26-annuaire-api | dans /api/v1/organisations, une recherche par la localité, « belleriv », rend l’organisation, et une recherche sans réponse, « introuvable », une liste vide
+26-annuaire-retrait | « Retirer de l’annuaire » éteint le réglage : « Votre organisation ne paraît plus dans l’annuaire. Son lien et son QR code marchent comme avant. », la localité reste dans le champ, et « Paraître dans l’annuaire » revient
+26-annuaire-retrait | éteint, l’organisation quitte /annuaire : la liste est vide, le choix gardé sur l’appareil part avec elle, et le cookie est retiré
+26-annuaire-retrait | éteint, une recherche par le nom, « parcours », ne la trouve plus : « Aucune organisation de l’annuaire ne correspond à « parcours ». »
+26-annuaire-retrait | éteint, sa page publique /m/centre-parcours répond toujours, sous son nom
+26-annuaire-api | éteint, /api/v1/organisations ne rend plus rien : total 0
 22-conditions | une acceptation de la version du JJ.MM.AAAA ne vaut plus : l’espace renvoie à l’écran d’acceptation, « Dernière mise à jour : JJ.MM.AAAA. », une version plus récente
 22-conditions | acceptées de nouveau, les conditions rouvrent l’espace, sur l’accueil
 A3 | aucune date écrite AAAA-MM-JJ sur les N écrans traversés (espace, super-admin, page publique, widget)
@@ -11860,6 +12539,7 @@ try {
 	await quitterLaVoisine(page);
 	await deplaceeDUnJourPasse(page);
 	await application(navigateur, page);
+	await annuaire(navigateur, page);
 	await conditionsDeNouveau(page);
 	await bilanDesEcrans();
 } catch (erreur) {
@@ -11961,6 +12641,7 @@ bilanDe('étape 20', RETOURS_DE_L_ETAPE_20);
 bilanDe('étape 21', RETOURS_DE_L_ETAPE_21);
 bilanDe('étape 22', RETOURS_DE_L_ETAPE_22);
 bilanDe('étape 24', RETOURS_DE_L_ETAPE_24);
+bilanDe('étape 26', RETOURS_DE_L_ETAPE_26);
 process.stdout.write(
 	`\n  ${jouees.length} vérifications des retours jouées, ${jouees.length - rouges.length} vertes, ${rouges.length} rouges ; ` +
 		`${impossibles.length} geste(s) impossible(s), dont le bloc s’est arrêté là ; ` +
