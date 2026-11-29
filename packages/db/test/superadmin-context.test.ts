@@ -202,6 +202,10 @@ describe('les politiques du super-admin qui ne lisent pas le contexte', () => {
 		//     l'absence de contexte comme la lecture, et ne lit donc pas `current_org_id()`.
 		//   `admin_access_log` : son registre à lui, qui n'est pas une donnée d'organisation ; une
 		//     consultation dans sa console n'a pas de contexte à inscrire (ADR 0025).
+		//   `instance_setting` SELECT : les réglages de toute l'instance, qui ne sont à aucune
+		//     organisation ; la création d'une organisation les lit, contexte posé (migration 0089).
+		//   `instance_setting` UPDATE : il les écrit depuis sa console ; la politique exige l'absence
+		//     de contexte, sa signature et l'heure de la transaction.
 		//   `organization` INSERT : créer une organisation n'en touche aucune autre.
 		//   `user` SELECT : un compte n'appartient à aucune organisation, et il les lit tous par
 		//     décision (ADR 0025).
@@ -219,6 +223,8 @@ describe('les politiques du super-admin qui ne lisent pas le contexte', () => {
 			'access_request UPDATE',
 			'admin_access_log INSERT',
 			'admin_access_log SELECT',
+			'instance_setting SELECT',
+			'instance_setting UPDATE',
 			'organization INSERT',
 			'user SELECT'
 		]);

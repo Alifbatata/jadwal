@@ -617,6 +617,20 @@
       "when": 1795860648638,
       "tag": "0087_delete_account",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1795908151756,
+      "tag": "0088_live_listening",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1795908168691,
+      "tag": "0089_live_listening_rights",
+      "breakpoints": true
     }
   ]
 }

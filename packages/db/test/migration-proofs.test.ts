@@ -1,6 +1,6 @@
-// Les preuves des migrations 0073, 0074, 0075, 0076, 0081, 0083 et 0085 voient un état affaibli
-// (étape 20, relecture du chantier 1 ; étape 22 pour 0076 et 0081 ; étape 24 pour 0083 ; étape 25
-// pour 0085). La preuve de 0079
+// Les preuves des migrations 0073, 0074, 0075, 0076, 0081, 0083, 0085 et 0089 voient un état
+// affaibli (étape 20, relecture du chantier 1 ; étape 22 pour 0076 et 0081 ; étape 24 pour 0083 ;
+// étape 25 pour 0085 et 0089). La preuve de 0079
 // n'est plus jouée ici :
 // elle disait que le super-admin lit la table des demandes et ne fait que lire, ce que 0081 change ;
 // la preuve de 0081 dit l'état entier de cette table, et reprend chacun de ses cas.
@@ -49,6 +49,16 @@ function preuve(tag: string): string {
 	if (!bloc) throw new Error(`${tag} : pas de bloc $verifie$`);
 	return bloc;
 }
+
+/**
+ * La migration 0089 donne au rôle applicatif « proposer l'écoute », et retire au rôle public la
+ * lecture de toute la ligne de l'organisation. Les preuves de 0083 et 0085 disent l'état que leur
+ * migration laisse : leurs essais partent donc de l'état d'avant 0089.
+ */
+const AVANT_0089 = [
+	`revoke update ("live_listening") on "organization" from jadwal_app`,
+	`grant select on "organization" to jadwal_public`
+];
 
 /** L'erreur qui annule une transaction d'essai, une fois le résultat lu. */
 class Annulee extends Error {}
@@ -200,7 +210,10 @@ describe('la preuve de la migration 0083 (ce que l’organisation dit d’elle)'
 	const TAG = '0083_organization_info_rights';
 	// La migration 0085 donne en plus au rôle applicatif les langues du direct. La preuve de 0083 dit
 	// l'état que 0083 laisse : chaque essai part donc de cet état, la colonne du direct retirée.
-	const AVANT_0085 = [`revoke update ("live_language") on "organization" from jadwal_app`];
+	const AVANT_0085 = [
+		...AVANT_0089,
+		`revoke update ("live_language") on "organization" from jadwal_app`
+	];
 
 	it('passes on the state the migration leaves', async () => {
 		expect(await refusDeLaPreuve(TAG, AVANT_0085)).toBeNull();
@@ -267,7 +280,7 @@ describe('la preuve de la migration 0085 (qui diffuse, et vers quelles langues)'
 	const TAG = '0085_live_broadcast_rights';
 
 	it('passes on the state the migration leaves', async () => {
-		expect(await refusDeLaPreuve(TAG, [])).toBeNull();
+		expect(await refusDeLaPreuve(TAG, AVANT_0089)).toBeNull();
 	});
 
 	it.each([
@@ -325,9 +338,136 @@ describe('la preuve de la migration 0085 (qui diffuse, et vers quelles langues)'
 			[`grant update ("can_broadcast") on "membership" to jadwal_public`]
 		]
 	])('refuses %s', async (_cas, etat) => {
-		expect(await refusDeLaPreuve(TAG, etat)).toEqual({
+		expect(await refusDeLaPreuve(TAG, [...AVANT_0089, ...etat])).toEqual({
 			code: 'P0001',
 			message: expect.stringMatching(/^(membership|organization)(\.|_update|_insert|_live| )/)
+		});
+	});
+});
+
+describe('la preuve de la migration 0089 (proposer l’écoute, et les réglages de l’instance)', () => {
+	const TAG = '0089_live_listening_rights';
+	/** Le drapeau d'entretien : hors de lui, le propriétaire n'écrit aucune ligne (ADR 0019). */
+	const ENTRETIEN = `set local jadwal.maintenance = 'on'`;
+	const CONSOLE = `(select coalesce(current_setting('jadwal.org_id', true), '')) = ''`;
+
+	it('passes on the state the migration leaves', async () => {
+		expect(await refusDeLaPreuve(TAG, [])).toBeNull();
+	});
+
+	it.each([
+		[
+			'the application role writing the whole row again',
+			[`grant update on "organization" to jadwal_app`]
+		],
+		[
+			'the setting the application role can no longer write',
+			[`revoke update ("live_listening") on "organization" from jadwal_app`]
+		],
+		[
+			'an editor turning listening on',
+			[
+				`alter policy "organization_update" on "organization"
+					using ("id" = (select jadwal.current_org_id()))
+					with check ("id" = (select jadwal.current_org_id()))`
+			]
+		],
+		[
+			'listening offered by default',
+			[`alter table "organization" alter column "live_listening" set default true`]
+		],
+		[
+			'an offer that no longer follows the setting',
+			[
+				`alter table "organization" drop column "offered_live_language"`,
+				`alter table "organization" add column "offered_live_language" text[]
+					generated always as ("live_language") stored not null`,
+				`grant select ("offered_live_language") on "organization" to jadwal_public`
+			]
+		],
+		[
+			'the public role reading the whole row again',
+			[`grant select on "organization" to jadwal_public`]
+		],
+		[
+			'the public role reading the live languages',
+			[`grant select ("live_language") on "organization" to jadwal_public`]
+		],
+		[
+			'the public role reading the setting',
+			[`grant select ("live_listening") on "organization" to jadwal_public`]
+		],
+		[
+			'the public role no longer reading the offer',
+			[`revoke select ("offered_live_language") on "organization" from jadwal_public`]
+		],
+		[
+			'the public role no longer reading the name',
+			[`revoke select ("name") on "organization" from jadwal_public`]
+		],
+		[
+			'the public role turning listening on',
+			[`grant update ("live_listening") on "organization" to jadwal_public`]
+		],
+		['the super-admin losing the row', [`revoke update on "organization" from jadwal_superadmin`]],
+		[
+			'instance settings without forced row security',
+			[`alter table "instance_setting" no force row level security`]
+		],
+		['instance settings without their row', [ENTRETIEN, `delete from "instance_setting"`]],
+		[
+			'instance settings whose languages lost their constraint',
+			[`alter table "instance_setting" drop constraint "instance_setting_live_language_ck"`]
+		],
+		['the super-admin adding a row', [`grant insert on "instance_setting" to jadwal_superadmin`]],
+		[
+			'the super-admin writing the whole row',
+			[`grant update on "instance_setting" to jadwal_superadmin`]
+		],
+		[
+			'the super-admin no longer able to sign the hour',
+			[`revoke update ("updated_at") on "instance_setting" from jadwal_superadmin`]
+		],
+		[
+			'an unsigned write',
+			[
+				`alter policy "instance_setting_superadmin_update" on "instance_setting"
+					with check (${CONSOLE})`
+			]
+		],
+		[
+			'a signature that anything satisfies',
+			[
+				`alter policy "instance_setting_superadmin_update" on "instance_setting"
+					with check (${CONSOLE} and "updated_by" = (select jadwal.current_user_id())
+						and "updated_at" = now() or true)`
+			]
+		],
+		[
+			'a write from inside an organisation',
+			[`alter policy "instance_setting_superadmin_update" on "instance_setting" using (true)`]
+		],
+		[
+			'a second write policy, for the application role',
+			[
+				`create policy "instance_setting_app_update" on "instance_setting"
+					for update to jadwal_app using (true) with check (true)`
+			]
+		],
+		[
+			'the application role reading the instance',
+			[`grant select on "instance_setting" to jadwal_app`]
+		],
+		[
+			'the public role reading the instance',
+			[`grant select ("live_language") on "instance_setting" to jadwal_public`]
+		]
+	])('refuses %s', async (_cas, etat) => {
+		expect(await refusDeLaPreuve(TAG, etat)).toEqual({
+			code: 'P0001',
+			message: expect.stringMatching(
+				/^(organization|instance_setting)(\.|_update|_superadmin_update| )/
+			)
 		});
 	});
 });

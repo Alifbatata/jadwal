@@ -157,10 +157,16 @@ describe('ce que le visiteur ne peut pas écrire', () => {
 	});
 
 	it('is granted nothing beyond the tables its policies name', async () => {
+		// Les droits sur une table entière, et ceux sur des colonnes : depuis la migration 0089,
+		// l'organisation n'est lue que colonne par colonne (les langues du direct en sont retirées).
 		const lues = allRows<{ table_name: string }>(
 			await owner.execute(sql`
-				select distinct table_name from information_schema.role_table_grants
-				where grantee = 'jadwal_public' order by table_name
+				select table_name from information_schema.role_table_grants
+				where grantee = 'jadwal_public'
+				union
+				select table_name from information_schema.role_column_grants
+				where grantee = 'jadwal_public'
+				order by table_name
 			`)
 		).map((row) => row.table_name);
 		expect(lues).toEqual([

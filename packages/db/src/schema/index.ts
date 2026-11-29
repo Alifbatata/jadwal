@@ -351,6 +351,25 @@ export const organization = pgTable(
 			.array()
 			.notNull()
 			.default(sql`array['fr', 'de', 'it', 'en', 'sq', 'bs', 'tr']::text[]`),
+		/**
+		 * « Proposer l'écoute » (étape 25, addendum de l'ADR 0057) : éteint, l'organisation n'a pas de
+		 * direct du tout, ni onglet « Direct » sur sa page publique, ni jeton pour le poste
+		 * « Diffuser ». Éteint par défaut, pour les organisations neuves comme pour celles qui
+		 * existaient : aucune n'avait jamais diffusé (migration 0088).
+		 */
+		liveListening: boolean('live_listening').notNull().default(false),
+		/**
+		 * Ce que le public peut savoir du direct : les langues quand l'écoute est proposée, une liste
+		 * vide sinon. Calculée par la base, jamais écrite : le rôle public ne lit ni `live_language`
+		 * ni `live_listening`, seulement elle (migration 0089). Une route publique ne peut donc pas
+		 * offrir l'écoute d'une organisation qui ne la propose pas, même en oubliant le réglage.
+		 */
+		offeredLiveLanguages: text('offered_live_language')
+			.array()
+			.notNull()
+			.generatedAlwaysAs(
+				sql`case when "live_listening" then "live_language" else '{}'::text[] end`
+			),
 		createdAt: createdAt(),
 		updatedAt: updatedAt()
 	},
@@ -409,8 +428,8 @@ export const organization = pgTable(
 			sql`${allOf(table.enabledLanguages, PUBLIC_LANGUAGES)} and ${oneOf(table.defaultLanguage, PUBLIC_LANGUAGES)}`
 		),
 		// Les langues du direct : au moins une, aucune absente, toutes parmi celles que le direct sait
-		// servir. Une liste vide ne veut pas dire « pas de direct » : c'est l'autorisation de diffuser
-		// qui en décide, pas les langues.
+		// servir. Une liste vide ne veut pas dire « pas de direct » : c'est `live_listening` qui en
+		// décide, et l'autorisation de diffuser qui dit qui le lance, pas les langues.
 		ck(
 			'organization_live_language_ck',
 			sql`${isNonEmptyList(table.liveLanguages)} and ${allOf(table.liveLanguages, LIVE_LANGUAGES)}`
@@ -2031,6 +2050,64 @@ export const accessRequest = pgTable(
 	]
 );
 
+// ---------------------------------------------------------------------------------------------
+// Réglages de l'instance (étape 25, addendum de l'ADR 0056)
+//
+// Une ligne et une seule : ce que le super-admin règle pour tout le service, et non pour une
+// organisation. Aujourd'hui, les langues du direct qu'une organisation neuve reçoit. Seul le
+// super-admin la lit et l'écrit ; son écriture est signée par la base (qui, quand), et la requête
+// est inscrite au registre des accès, comme toutes les siennes. Droits et ligne : migration 0089.
+// ---------------------------------------------------------------------------------------------
+
+export const instanceSetting = pgTable(
+	'instance_setting',
+	{
+		/** Toujours vrai : la clé n'existe que pour qu'il n'y ait jamais deux lignes. */
+		id: boolean().primaryKey().default(true),
+		/** Les langues du direct d'une organisation neuve, parmi `LIVE_LANGUAGES`. */
+		liveLanguages: text('live_language')
+			.array()
+			.notNull()
+			.default(sql`array['fr', 'de', 'it', 'en', 'sq', 'bs', 'tr']::text[]`),
+		updatedAt: updatedAt(),
+		/** Le super-admin qui a écrit en dernier ; nul tant que personne n'a rien changé. */
+		updatedBy: uuid('updated_by')
+	},
+	(table) => [
+		foreignKey({
+			columns: [table.updatedBy],
+			foreignColumns: [user.id],
+			name: 'instance_setting_updated_by_fk'
+		}).onDelete('set null'),
+		// Une ligne seule n'en a pas besoin pour être lue ; la règle du schéma le veut pour toute clé
+		// étrangère (`test/catalog.test.ts`), et la suppression d'un compte le consulte.
+		index('instance_setting_updated_by_idx').on(table.updatedBy),
+		ck('instance_setting_single_ck', sql`${table.id}`),
+		ck(
+			'instance_setting_live_language_ck',
+			sql`${isNonEmptyList(table.liveLanguages)} and ${allOf(table.liveLanguages, LIVE_LANGUAGES)}`
+		),
+		// Lu partout par le super-admin : la création d'une organisation le lit dans la transaction
+		// qui pose déjà le contexte de l'organisation neuve.
+		pgPolicy('instance_setting_superadmin_select', {
+			as: 'permissive',
+			for: 'select',
+			to: superAdminRole,
+			using: sql`true`
+		}),
+		// Écrit depuis la console seulement, sans organisation en contexte, et signé : la personne du
+		// contexte, à l'heure de la transaction (ADR 0020). Les colonnes qu'il peut nommer sont
+		// données par la migration 0089.
+		pgPolicy('instance_setting_superadmin_update', {
+			as: 'permissive',
+			for: 'update',
+			to: superAdminRole,
+			using: noOrgContext,
+			withCheck: sql`${noOrgContext} and ${table.updatedBy} = ${userContext} and ${table.updatedAt} = now()`
+		})
+	]
+);
+
 /** Toutes les tables, pour les requêtes relationnelles de Drizzle. */
 export const schema = {
 	organization,
@@ -2055,5 +2132,6 @@ export const schema = {
 	verification,
 	rateLimit,
 	passkey,
-	accessRequest
+	accessRequest,
+	instanceSetting
 };

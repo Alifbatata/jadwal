@@ -209,6 +209,8 @@ describe('les informations d’une organisation', () => {
 				'greeting',
 				// Les langues du direct (étape 25, migration 0085).
 				'live_language',
+				// « Proposer l'écoute » (étape 25, chantier E, migration 0089).
+				'live_listening',
 				'name',
 				'prayer_module',
 				'time_zone',
