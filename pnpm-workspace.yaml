@@ -34,7 +34,7 @@ catalog:
   # Doit rester strictement égal à vitest (peerDependency exacte).
   '@vitest/coverage-v8': 5.1.1
   svelte: 5.57.2
-  svelte-check: 4.7.6
+  svelte-check: 4.7.8
   typescript: 6.0.3
   vite: 8.3.8
   vitest: 5.1.1
